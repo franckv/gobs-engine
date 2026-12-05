@@ -14,7 +14,7 @@ members = [
     "gobs-render-hal",
     "gobs-resource",
     "gobs-scene",
-    "gobs-vulkan", "gobs-graphics",
+    "gobs-vulkan",
 ]
 exclude = ["gobs-template"]
 resolver = "2"
