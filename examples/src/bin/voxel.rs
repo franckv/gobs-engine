@@ -4,10 +4,7 @@ use gobs::{
     core::{Color, Input, Key, Transform, logger},
     game::{AppError, Application, GameContext, GobsContext, GobsGame},
     graphics::{BoundingBox, Camera, Light, Shapes},
-    render::{
-        GfxContext, MaterialInstance, Model, RenderBatch, RenderError, RenderFlags, RenderType,
-        Renderable,
-    },
+    render::{GfxContext, MaterialInstance, Model, RenderBatch, RenderFlags, Renderable},
     resource::{ResourceError, ResourceHandle, SharedResourceManager},
     scene::voxel::{chunk::Chunks, map::VoxelFace, ray::RayCast as _},
 };
@@ -189,7 +186,7 @@ impl<Context: GobsContext> GobsGame for App<Context> {
         let camera_position = self.world.camera_transform.translation();
         self.world.voxels.reveal(camera_position.into());
 
-        ctx.lock_mouse(self.input.controller.lock_mouse());
+        // ctx.lock_mouse(self.input.controller.lock_mouse());
 
         let chunk_positions: Vec<[i32; 3]> = self.world.voxels.chunks().collect();
 
@@ -230,12 +227,8 @@ impl<Context: GobsContext> GobsGame for App<Context> {
         }
     }
 
-    fn render(&mut self, ctx: &mut Context) -> Result<(), RenderError> {
-        ctx.render()?
-            .draw_bounds(self.input.draw_bounds)
-            .draw_wire(self.input.draw_wire)
-            .with_renderable(&self.world, RenderType::Scene)?
-            .build()
+    fn extract(&mut self, _ctx: &mut Self::Context, draw: &mut dyn FnMut(&dyn Renderable)) {
+        draw(&self.world);
     }
 
     fn input(&mut self, ctx: &mut Context, input: Input) {
@@ -248,7 +241,8 @@ impl<Context: GobsContext> GobsGame for App<Context> {
         }
     }
 
-    fn resize(&mut self, _ctx: &mut Context, width: u32, height: u32) {
+    fn resize(&mut self, ctx: &mut Context) {
+        let (width, height) = ctx.extent().into();
         self.world.camera.resize(width, height);
     }
 

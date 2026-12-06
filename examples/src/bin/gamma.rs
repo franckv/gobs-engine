@@ -2,7 +2,7 @@ use gobs::{
     core::{Color, ConfigWriter as _, Input, Transform, logger},
     game::{AppError, Application, GameContext, GobsContext, GobsGame},
     graphics::Shapes,
-    render::{RenderConfig, RenderError, RenderType},
+    render::{RenderConfig, Renderable},
     scene::{components::NodeValue, scene::Scene},
 };
 
@@ -20,7 +20,7 @@ impl<Context: GobsContext> GobsGame for App<Context> {
     async fn create(ctx: &mut Context) -> Result<Self, AppError> {
         let scene = ctx
             .new_scene()
-            .with_ortho_camera([0., 0., 1.])
+            .with_ortho_camera(ctx.extent(), [0., 0., 1.])
             .with_light(Color::WHITE, [0., 0., 10.])
             .build();
 
@@ -41,19 +41,16 @@ impl<Context: GobsContext> GobsGame for App<Context> {
         self.scene.update(delta);
     }
 
-    fn render(&mut self, ctx: &mut Context) -> Result<(), RenderError> {
-        ctx.render()?
-            .draw_bounds(self.input.draw_bounds)
-            .draw_wire(self.input.draw_wire)
-            .with_renderable(&self.scene, RenderType::Scene)?
-            .build()
+    fn extract(&mut self, _ctx: &mut Self::Context, draw: &mut dyn FnMut(&dyn Renderable)) {
+        draw(&self.scene);
     }
 
     fn input(&mut self, ctx: &mut Context, input: Input) {
         self.input.input(ctx, input, self.ui.ui_hovered);
     }
 
-    fn resize(&mut self, _ctx: &mut Context, width: u32, height: u32) {
+    fn resize(&mut self, ctx: &mut Context) {
+        let (width, height) = ctx.extent().into();
         self.scene.resize(width, height);
     }
 

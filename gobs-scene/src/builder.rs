@@ -1,23 +1,20 @@
 use glam::Vec3;
 
-use gobs_core::Color;
+use gobs_core::{Color, ImageExtent2D};
 use gobs_graphics::{Camera, Light};
-use gobs_render::GfxContext;
 
 use crate::scene::Scene;
 
-pub struct SceneBuilder<'a> {
-    gfx: &'a GfxContext,
+pub struct SceneBuilder {
     camera: Camera,
     camera_position: Vec3,
     light: Light,
     light_position: Vec3,
 }
 
-impl<'a> SceneBuilder<'a> {
-    pub fn new(gfx: &'a GfxContext) -> Self {
+impl SceneBuilder {
+    pub fn new() -> Self {
         Self {
-            gfx,
             camera: Camera::default(),
             camera_position: Vec3::default(),
             light: Light::default(),
@@ -25,9 +22,13 @@ impl<'a> SceneBuilder<'a> {
         }
     }
 
-    pub fn with_perspective_camera(mut self, yawn: f32, pitch: f32, pos: [f32; 3]) -> Self {
-        let extent = self.gfx.get_extent();
-
+    pub fn with_perspective_camera(
+        mut self,
+        extent: ImageExtent2D,
+        yawn: f32,
+        pitch: f32,
+        pos: [f32; 3],
+    ) -> Self {
         let camera = Camera::perspective(
             extent.width as f32 / extent.height as f32,
             60_f32.to_radians(),
@@ -43,9 +44,7 @@ impl<'a> SceneBuilder<'a> {
         self
     }
 
-    pub fn with_ortho_camera(mut self, pos: [f32; 3]) -> Self {
-        let extent = self.gfx.get_extent();
-
+    pub fn with_ortho_camera(mut self, extent: ImageExtent2D, pos: [f32; 3]) -> Self {
         let camera = Camera::ortho(extent.width as f32, extent.height as f32, 0.1, 100., 0., 0.);
 
         self.camera = camera;
@@ -65,7 +64,6 @@ impl<'a> SceneBuilder<'a> {
 
     pub fn build(self) -> Scene {
         Scene::new(
-            self.gfx,
             self.camera,
             self.camera_position,
             self.light,

@@ -7,7 +7,7 @@ use gobs::{
     core::{Color, ConfigWriter as _, Input, Transform, logger},
     game::{AppError, Application, GameContext, GobsContext, GobsGame},
     graphics::Shapes,
-    render::{RenderConfig, RenderError, RenderType},
+    render::{RenderConfig, Renderable},
     scene::{components::NodeValue, scene::Scene},
 };
 
@@ -22,7 +22,7 @@ impl<Context: GobsContext> GobsGame for App<Context> {
     async fn create(ctx: &mut Context) -> Result<Self, AppError> {
         let scene = ctx
             .new_scene()
-            .with_ortho_camera([0., 0., 1.])
+            .with_ortho_camera(ctx.extent(), [0., 0., 1.])
             .with_light(Color::WHITE, [0., 0., 10.])
             .build();
 
@@ -36,15 +36,14 @@ impl<Context: GobsContext> GobsGame for App<Context> {
         self.scene.update(delta);
     }
 
-    fn render(&mut self, ctx: &mut Context) -> Result<(), RenderError> {
-        ctx.render()?
-            .with_renderable(&self.scene, RenderType::Scene)?
-            .build()
+    fn extract(&mut self, _ctx: &mut Self::Context, draw: &mut dyn FnMut(&dyn Renderable)) {
+        draw(&self.scene);
     }
 
     fn input(&mut self, _ctx: &mut Context, _input: Input) {}
 
-    fn resize(&mut self, _ctx: &mut Context, width: u32, height: u32) {
+    fn resize(&mut self, ctx: &mut Context) {
+        let (width, height) = ctx.extent().into();
         self.scene.resize(width, height);
     }
 
@@ -105,9 +104,9 @@ fn main() {
     application.run_once(|app, ctx| {
         app.update(ctx, 0.);
 
-        app.resize(ctx, 1920, 1080);
+        app.resize(ctx);
 
-        app.render(ctx).unwrap();
+        // app.render(ctx).unwrap();
 
         app.close(ctx);
     });

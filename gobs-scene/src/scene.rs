@@ -1,4 +1,4 @@
-use glam::{Vec3, Vec4};
+use glam::Vec3;
 
 use gobs_core::Transform;
 use gobs_graphics::{BoundingBox, Camera, Light};
@@ -12,21 +12,11 @@ pub struct Scene {
     pub graph: SceneGraph,
     pub camera: NodeId,
     pub light: NodeId,
-    pub width: f32,
-    pub height: f32,
 }
 
 impl Scene {
-    pub fn new(
-        ctx: &GfxContext,
-        camera: Camera,
-        camera_position: Vec3,
-        light: Light,
-        light_position: Vec3,
-    ) -> Self {
+    pub fn new(camera: Camera, camera_position: Vec3, light: Light, light_position: Vec3) -> Self {
         let mut graph = SceneGraph::new();
-
-        let (width, height): (f32, f32) = ctx.get_extent().into();
 
         let camera = graph
             .insert(
@@ -48,8 +38,6 @@ impl Scene {
             graph,
             camera,
             light,
-            width,
-            height,
         }
     }
 
@@ -105,22 +93,10 @@ impl Scene {
     }
 
     pub fn resize(&mut self, width: u32, height: u32) {
-        self.width = width as f32;
-        self.height = height as f32;
-
         self.update_camera(|_, camera| {
             camera.resize(width, height);
             false
         });
-    }
-
-    pub fn select_dir(&self, x: f32, y: f32) -> Vec4 {
-        let (camera_transform, camera) = self.camera();
-
-        // screen space
-        let pos = Vec3::new(x, y, 0.);
-
-        camera.screen_to_world(pos, camera_transform, self.width, self.height)
     }
 
     pub fn select_node(&self, _x: f32, _y: f32) -> Option<NodeId> {

@@ -50,10 +50,10 @@ where
     }
 
     #[tracing::instrument(target = "profile", skip_all, level = "trace")]
-    pub fn draw(&mut self, ctx: &mut C, scene: &mut Scene, delta: f32) {
-        ctx.draw_ui(delta, |ui, app_info, resource_manager, renderer| {
-            self.draw_ui(ui, app_info, renderer, resource_manager, scene);
-        });
+    pub fn draw(&mut self, _ctx: &mut C, _scene: &mut Scene, _delta: f32) {
+        // ctx.draw_ui(delta, |ui, app_info, resource_manager, renderer| {
+        //     self.draw_ui(ui, app_info, renderer, resource_manager, scene);
+        // });
     }
 
     #[tracing::instrument(target = "profile", skip_all, level = "trace")]
@@ -197,6 +197,8 @@ where
         egui::CollapsingHeader::new("Settings")
             .default_open(true)
             .show(ui, |ui| {
+                let extent = renderer.extent();
+
                 ui.label(format!("Frame: {}", renderer.frame_number));
                 ui.label(format!(
                     "Frame in flight: {}",
@@ -205,8 +207,8 @@ where
                 ui.label(format!("FPS: {}", renderer.fps()));
                 ui.horizontal(|ui| {
                     ui.label("Screen");
-                    ui.add(egui::Button::new(format!("{}", scene.width)));
-                    ui.add(egui::Button::new(format!("{}", scene.height)));
+                    ui.add(egui::Button::new(format!("{}", extent.width)));
+                    ui.add(egui::Button::new(format!("{}", extent.height)));
                 });
 
                 let (camera_transform, camera) = scene.camera();
@@ -225,7 +227,7 @@ where
                 });
 
                 let pos = Vec3::new(x, y, 0.);
-                let ndc = camera.screen_to_ndc(pos, scene.width, scene.height);
+                let ndc = camera.screen_to_ndc(pos, extent.width as f32, extent.height as f32);
                 ui.horizontal(|ui| {
                     ui.label("NDC");
                     ui.add(egui::Button::new(format!("{:.2}", ndc.x)));
@@ -233,8 +235,12 @@ where
                     ui.add(egui::Button::new(format!("{:.2}", ndc.z)));
                 });
 
-                let pos_world =
-                    camera.screen_to_world(pos, camera_transform, scene.width, scene.height);
+                let pos_world = camera.screen_to_world(
+                    pos,
+                    camera_transform,
+                    extent.width as f32,
+                    extent.height as f32,
+                );
                 ui.horizontal(|ui| {
                     ui.label("World");
                     ui.add(egui::Button::new(format!("{:.2}", pos_world.x)));

@@ -37,11 +37,11 @@ impl<'a> RenderBuilder<'a> {
         }
     }
 
-    pub fn with_renderable<T: Renderable>(
-        mut self,
+    pub fn add_renderable<T: Renderable + ?Sized>(
+        &mut self,
         renderable: &T,
         ty: RenderType,
-    ) -> Result<Self, RenderError> {
+    ) -> Result<&mut Self, RenderError> {
         tracing::debug!("Draw renderable: {:?}", ty);
         renderable
             .draw(

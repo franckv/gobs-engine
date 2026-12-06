@@ -254,9 +254,11 @@ impl Renderer {
         tracing::debug!(target: logger::SYNC, "End frame {}", self.frame_number);
         tracing::debug!(target: logger::RENDER, "End frame {}", self.frame_number);
 
-        self.frame_number += 1;
-
         Ok(())
+    }
+
+    pub fn next_frame(&mut self) {
+        self.frame_number += 1;
     }
 
     pub fn frame(&self) -> &FrameData {

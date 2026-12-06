@@ -250,6 +250,8 @@ impl FrameGraph {
 
     #[tracing::instrument(target = "profile", skip_all, level = "trace")]
     fn begin(&mut self, ctx: &mut GfxContext) -> Result<(), RenderError> {
+        assert!(!self.passes.is_empty(), "Frame graph not loaded");
+
         // FIXME: use attachments from graph
         let draw_image_extent = ctx.get_image_extent(self.resource_manager.image("draw"));
         if self.resource_manager.resources.contains_key("depth") {

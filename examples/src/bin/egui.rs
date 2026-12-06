@@ -3,7 +3,7 @@ use std::marker::PhantomData;
 use gobs::{
     core::{ConfigWriter as _, Input, logger},
     game::{AppError, Application, GameContext, GobsContext, GobsGame},
-    render::{RenderConfig, RenderError},
+    render::{RenderConfig, Renderable},
 };
 
 struct App<Context: GobsContext> {
@@ -21,17 +21,15 @@ impl<Context: GobsContext> GobsGame for App<Context> {
         })
     }
 
-    fn update(&mut self, ctx: &mut Context, delta: f32) {
-        ctx.draw_ui(delta, |ectx, _, _, _| self.demo.show(ectx, &mut true));
+    fn update(&mut self, _ctx: &mut Context, _delta: f32) {
+        // ctx.draw_ui(delta, |ectx, _, _, _| self.demo.show(ectx, &mut true));
     }
 
-    fn render(&mut self, ctx: &mut Context) -> Result<(), RenderError> {
-        ctx.render()?.build()
-    }
+    fn extract(&mut self, _ctx: &mut Self::Context, _draw: &mut dyn FnMut(&dyn Renderable)) {}
 
     fn input(&mut self, _ctx: &mut Context, _input: Input) {}
 
-    fn resize(&mut self, _ctx: &mut Context, _width: u32, _height: u32) {}
+    fn resize(&mut self, _ctx: &mut Context) {}
 
     async fn start(&mut self, _ctx: &mut Context) {}
 

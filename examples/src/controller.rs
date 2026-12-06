@@ -1,17 +1,16 @@
 use std::f32::consts::FRAC_PI_2;
 
-use gobs::core::{ImageFormat, Input, Key, MouseButton, Transform, logger};
+use gobs::core::{ConfigReader, ConfigWriter, Input, Key, MouseButton, Transform, logger};
 use gobs::game::GobsContext;
 use gobs::graphics::{Camera, ProjectionMode};
+use gobs::render::RenderConfig;
 
 const SAFE_FRAC_PI_2: f32 = FRAC_PI_2 - 0.0001;
 
 pub struct InputManager {
     pub controller: CameraController,
     pub process_updates: bool,
-    pub draw_bounds: bool,
     pub draw_ui: bool,
-    pub draw_wire: bool,
     pub freeze: bool,
     pub delta: f32,
 }
@@ -21,9 +20,7 @@ impl InputManager {
         Self {
             controller: CameraController::new(3., 0.4),
             process_updates: true,
-            draw_bounds: false,
             draw_ui: false,
-            draw_wire: false,
             freeze: false,
             delta: 0.,
         }
@@ -42,14 +39,22 @@ impl InputManager {
         match input {
             Input::KeyPressed(key) => match key {
                 Key::P => self.process_updates = !self.process_updates,
-                Key::C => self.screenshot(ctx),
+                // Key::C => self.screenshot(ctx),
                 Key::F => {
                     tracing::info!(target: logger::APP, "FPS: {}", if self.delta == 0. {0.} else {1. / self.delta})
                 }
                 Key::U => self.draw_ui = !self.draw_ui,
-                Key::B => self.draw_bounds = !self.draw_bounds,
-                Key::Z => self.draw_wire = !self.draw_wire,
-                Key::H => ctx.gfx().info(),
+                Key::B => {
+                    let mut config = ctx.config();
+                    let val = config.get_bool(RenderConfig::DrawBounds);
+                    config.set_bool(RenderConfig::DrawBounds, !val)
+                }
+                Key::Z => {
+                    let mut config = ctx.config();
+                    let val = config.get_bool(RenderConfig::DrawWire);
+                    config.set_bool(RenderConfig::DrawWire, !val)
+                }
+                // Key::H => ctx.gfx().info(),
                 Key::Tab => self.controller.fps_mode = !self.controller.fps_mode,
                 _ => {
                     if !ui_hovered {
@@ -78,28 +83,28 @@ impl InputManager {
         }
     }
 
-    fn screenshot<Context: GobsContext>(&self, ctx: &mut Context) {
-        let label = "draw";
-        let filename = "screenshot.png";
-
-        println!("Capture image {}", label);
-
-        let render_target = ctx.get_attachment(label).unwrap();
-
-        let mut data = Vec::new();
-
-        let extent =
-            ctx.gfx_mut()
-                .capture_image(render_target, &mut data, ImageFormat::R8g8b8a8Unorm);
-
-        let data_len = data.len();
-
-        let image = image::RgbaImage::from_raw(extent.width, extent.height, data).unwrap();
-
-        image.save(filename).unwrap();
-
-        println!("Saved {} ({} bytes)", filename, data_len);
-    }
+    // fn screenshot<Context: GobsContext>(&self, ctx: &mut Context) {
+    //     let label = "draw";
+    //     let filename = "screenshot.png";
+    //
+    //     println!("Capture image {}", label);
+    //
+    //     let render_target = ctx.get_attachment(label).unwrap();
+    //
+    //     let mut data = Vec::new();
+    //
+    //     let extent =
+    //         ctx.gfx_mut()
+    //             .capture_image(render_target, &mut data, ImageFormat::R8g8b8a8Unorm);
+    //
+    //     let data_len = data.len();
+    //
+    //     let image = image::RgbaImage::from_raw(extent.width, extent.height, data).unwrap();
+    //
+    //     image.save(filename).unwrap();
+    //
+    //     println!("Saved {} ({} bytes)", filename, data_len);
+    // }
 }
 
 impl Default for InputManager {

@@ -6,7 +6,7 @@ use thiserror::Error;
 use gobs_egui::UIError;
 use gobs_render::RenderError;
 
-pub use app::{Application, GobsGame};
+pub use app::{Application, GobsGame, RenderMode};
 pub use context::{AppInfo, GameContext, GobsContext};
 
 #[derive(Debug, Error)]

@@ -2,7 +2,7 @@ use std::marker::PhantomData;
 
 use gobs::{
     core::{Color, ConfigWriter as _, ImageFormat, Input, logger},
-    game::{AppError, Application, GameContext, GobsContext, GobsGame},
+    game::{AppError, Application, GameContext, GobsContext, GobsGame, RenderMode},
     graphics::{AlignMode, AttributeData, Shapes, VertexAttribute, VertexData},
     render::{
         BufferType, CommandBuffer, CommandQueueType, CullMode, DynamicStateElem, FrontFace,
@@ -13,7 +13,6 @@ use gobs::{
 };
 
 struct App<Context: GobsContext> {
-    frame_number: usize,
     cmd: Box<dyn CommandBuffer>,
     pipeline: Handle,
     vertex_buffer: Handle,
@@ -25,8 +24,7 @@ struct App<Context: GobsContext> {
 impl<Context: GobsContext> GobsGame for App<Context> {
     type Context = Context;
 
-    async fn create(ctx: &mut Context) -> Result<Self, AppError> {
-        let gfx = ctx.gfx_mut();
+    async fn create_with_gfx(_ctx: &mut Context, gfx: &mut GfxContext) -> Result<Self, AppError> {
         let mut cmd = gfx.create_command_buffer("cmd", CommandQueueType::Graphics);
 
         let (vertex_buffer, index_buffer) = Self::load_mesh(gfx, cmd.as_mut());
@@ -34,7 +32,6 @@ impl<Context: GobsContext> GobsGame for App<Context> {
         let pipeline = Self::create_pipeline(gfx);
 
         Ok(App {
-            frame_number: 0,
             cmd,
             pipeline,
             vertex_buffer,
@@ -45,12 +42,12 @@ impl<Context: GobsContext> GobsGame for App<Context> {
 
     fn update(&mut self, _ctx: &mut Context, _delta: f32) {}
 
-    fn render(&mut self, ctx: &mut Context) -> Result<(), RenderError> {
-        let gfx = ctx.gfx_mut();
-
-        self.frame_number += 1;
-
-        let frame_id = gfx.frame_id(self.frame_number);
+    fn render(
+        &mut self,
+        ctx: &mut Context,
+        gfx: &mut GfxContext,
+    ) -> Result<RenderMode, RenderError> {
+        let frame_id = gfx.frame_id(ctx.frame_number());
 
         self.cmd.wait();
 
@@ -63,9 +60,9 @@ impl<Context: GobsContext> GobsGame for App<Context> {
         let color = gfx.get_render_target();
         let extent = gfx.get_extent();
 
-        self.cmd.begin(self.frame_number);
+        self.cmd.begin(ctx.frame_number());
         self.cmd
-            .begin_label(&format!("Begin frame {}", self.frame_number));
+            .begin_label(&format!("Begin frame {}", ctx.frame_number()));
 
         if let Some(color) = color {
             self.cmd
@@ -111,12 +108,12 @@ impl<Context: GobsContext> GobsGame for App<Context> {
             return Err(RenderError::Outdated);
         };
 
-        Ok(())
+        Ok(RenderMode::Bypass)
     }
 
     fn input(&mut self, _ctx: &mut Context, _input: Input) {}
 
-    fn resize(&mut self, _ctx: &mut Context, _width: u32, _height: u32) {}
+    fn resize(&mut self, _ctx: &mut Context) {}
 
     async fn start(&mut self, _ctx: &mut Context) {}
 

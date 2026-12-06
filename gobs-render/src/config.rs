@@ -6,6 +6,8 @@ pub enum RenderConfig {
     PipelineFileName,
     PassConfigFileName,
     LoadGraph,
+    DrawBounds,
+    DrawWire,
 }
 
 impl AsRef<str> for RenderConfig {
@@ -16,6 +18,8 @@ impl AsRef<str> for RenderConfig {
             RenderConfig::PipelineFileName => "config.render.pipeline.filename",
             RenderConfig::LoadGraph => "config.render.graph.load",
             RenderConfig::PassConfigFileName => "config.render.passconfig.filename",
+            RenderConfig::DrawBounds => "config.render.draw_bounds",
+            RenderConfig::DrawWire => "config.render.draw_wire",
         }
     }
 }
@@ -27,5 +31,7 @@ impl ConfigDefault for RenderConfig {
         config.set_string(RenderConfig::PipelineFileName, "pipelines.ron");
         config.set_string(RenderConfig::PassConfigFileName, "pass_config.ron");
         config.set_bool(RenderConfig::LoadGraph, true);
+        config.set_bool(RenderConfig::DrawBounds, false);
+        config.set_bool(RenderConfig::DrawWire, false);
     }
 }

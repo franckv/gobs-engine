@@ -6,7 +6,7 @@ use gobs::{
     core::{Color, Input, Transform, logger},
     game::{AppError, Application, GameContext, GobsContext, GobsGame},
     graphics::Shapes,
-    render::{Mesh, Model, RenderError},
+    render::{Mesh, Model, Renderable},
     resource::ResourceHandle,
     scene::{
         components::{NodeId, NodeValue},
@@ -31,7 +31,7 @@ impl<Context: GobsContext> GobsGame for App<Context> {
     async fn create(ctx: &mut Context) -> Result<Self, AppError> {
         let scene = ctx
             .new_scene()
-            .with_perspective_camera(0., -25., [-0.6, 2., 4.])
+            .with_perspective_camera(ctx.extent(), 0., -25., [-0.6, 2., 4.])
             .with_light(Color::WHITE, [-2., 2.5, 10.])
             .build();
 
@@ -56,17 +56,17 @@ impl<Context: GobsContext> GobsGame for App<Context> {
     fn update(&mut self, ctx: &mut Context, delta: f32) {
         self.input.update(delta);
 
-        let frame = ctx.frame_number();
+        let tick = ctx.tick();
 
         if let Some(id) = self.starting_cube
-            && frame == 99
+            && tick == 99
         {
             self.despawn_cube(ctx, id);
 
             self.starting_cube = None;
         }
 
-        if frame > 0 && frame.is_multiple_of(99) && self.n_cubes < 6 {
+        if tick > 0 && tick.is_multiple_of(99) && self.n_cubes < 6 {
             self.spawn_cube(ctx);
         }
 
@@ -102,19 +102,16 @@ impl<Context: GobsContext> GobsGame for App<Context> {
         self.scene.update(delta);
     }
 
-    fn render(&mut self, ctx: &mut Context) -> Result<(), RenderError> {
-        ctx.render()?
-            .draw_bounds(self.input.draw_bounds)
-            .draw_wire(self.input.draw_wire)
-            .with_renderable(&self.scene, gobs::render::RenderType::Scene)?
-            .build()
+    fn extract(&mut self, _ctx: &mut Self::Context, draw: &mut dyn FnMut(&dyn Renderable)) {
+        draw(&self.scene);
     }
 
     fn input(&mut self, ctx: &mut Context, input: Input) {
         self.input.input(ctx, input, self.ui.ui_hovered);
     }
 
-    fn resize(&mut self, _ctx: &mut Context, width: u32, height: u32) {
+    fn resize(&mut self, ctx: &mut Context) {
+        let (width, height) = ctx.extent().into();
         self.scene.resize(width, height);
     }
 
