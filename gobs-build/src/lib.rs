@@ -16,14 +16,12 @@ macro_rules! debug {
 pub fn copy_files(path: &str, dest: &str) {
     let out_dir = env::var("OUT_DIR").unwrap();
 
-    let mut target = PathBuf::from(out_dir);
-
-    for _ in 0..3 {
-        target = target.parent().unwrap().to_path_buf();
-    }
-
-    let target_deps = target.join("deps").join(dest);
-    target = target.join(dest);
+    let target = PathBuf::from(out_dir)
+        .ancestors()
+        .find(|p| p.ends_with("build"))
+        .and_then(|p| p.parent())
+        .expect("build dir not found")
+        .join(dest);
 
     debug!("Target {target:?}");
 
@@ -32,5 +30,4 @@ pub fn copy_files(path: &str, dest: &str) {
     copy_options.content_only = true;
 
     copy(path, target, &copy_options).unwrap();
-    copy(path, target_deps, &copy_options).unwrap();
 }
