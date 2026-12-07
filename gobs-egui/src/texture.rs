@@ -40,74 +40,109 @@ impl TextureManager {
         output: &mut FullOutput,
         resource_manager: &mut ResourceManager,
     ) {
-        self.update_textures(output, resource_manager);
-        self.cleanup_textures(ctx, output, resource_manager);
+        self.update_fonts(output, resource_manager);
+        self.cleanup_fonts(ctx, output, resource_manager);
         output.textures_delta.clear();
     }
 
     #[tracing::instrument(target = "profile", skip_all, level = "trace")]
-    pub fn update_textures(
-        &mut self,
-        output: &mut FullOutput,
-        resource_manager: &mut ResourceManager,
-    ) {
+    fn update_fonts(&mut self, output: &mut FullOutput, resource_manager: &mut ResourceManager) {
         for (id, imgs) in &output.textures_delta.set {
             for img in imgs {
-                tracing::debug!(target: logger::UI, "New texture {:?}", id);
+                tracing::debug!(target: logger::UI, "Updating font {:?}", id);
                 if img.pos.is_some() {
-                    tracing::debug!(target: logger::UI, "Patching texture");
-                    let texture = self.patch_texture(
-                        resource_manager,
-                        self.font_texture
-                            .get(id)
-                            .cloned()
-                            .expect("Cannot update unallocated texture"),
-                        img,
-                    );
-
-                    let material_properties =
-                        MaterialInstanceProperties::new("font", self.material).textures(&[texture]);
-
-                    let material_instance = resource_manager.add::<MaterialInstance>(
-                        material_properties,
-                        ResourceLifetime::Static,
-                        false,
-                    );
-
-                    let prev = std::mem::replace(
-                        self.font_texture.get_mut(id).unwrap(),
-                        material_instance,
-                    );
-                    resource_manager.schedule_removal(&prev);
+                    self.patch_font(*id, img, resource_manager);
                 } else if self.font_texture.contains_key(id) {
-                    tracing::warn!(target: logger::UI, "Replacing Font texture {:?}", id);
-
-                    let old_material_handle = self.font_texture.remove(id).unwrap();
-
-                    if let Ok(old_material) = resource_manager.get(&old_material_handle) {
-                        let old_textures = old_material.properties.textures.clone();
-                        for old_texture in old_textures {
-                            resource_manager.schedule_removal(&old_texture);
-                        }
-                        resource_manager.schedule_removal(&old_material_handle);
-
-                        let texture = self.decode_texture(resource_manager, img);
-
-                        self.font_texture.insert(*id, texture);
-                        tracing::trace!(target: logger::UI, "Texture reloaded");
-                    };
+                    self.replace_font(*id, img, resource_manager);
                 } else {
-                    tracing::debug!(target: logger::UI, "Allocate new texture");
-                    let texture = self.decode_texture(resource_manager, img);
-                    self.font_texture.insert(*id, texture);
-                    tracing::trace!(target: logger::UI, "Texture loaded");
+                    self.add_font(*id, img, resource_manager);
                 }
             }
         }
     }
 
     #[tracing::instrument(target = "profile", skip_all, level = "trace")]
-    pub fn cleanup_textures(
+    fn add_font(
+        &mut self,
+        id: TextureId,
+        img: &ImageDelta,
+        resource_manager: &mut ResourceManager,
+    ) {
+        tracing::debug!(target: logger::UI, "Allocate new texture");
+
+        let texture = match &img.image {
+            egui::ImageData::Color(color) => {
+                let texture_handle = self.decode_image(resource_manager, color);
+                let material_properties = MaterialInstanceProperties::new("font", self.material)
+                    .textures(&[texture_handle]);
+
+                resource_manager.add::<MaterialInstance>(
+                    material_properties,
+                    ResourceLifetime::Static,
+                    false,
+                )
+            }
+        };
+
+        self.font_texture.insert(id, texture);
+
+        tracing::trace!(target: logger::UI, "Texture loaded");
+    }
+
+    fn remove_font(&mut self, id: TextureId, resource_manager: &mut ResourceManager) {
+        let handle = self.font_texture.remove(&id).unwrap();
+        if let Ok(material) = resource_manager.get(&handle) {
+            let textures = material.properties.textures.clone();
+            for texture in textures {
+                resource_manager.schedule_removal(&texture);
+            }
+            resource_manager.schedule_removal(&handle);
+        };
+    }
+
+    fn replace_font(
+        &mut self,
+        id: TextureId,
+        img: &ImageDelta,
+        resource_manager: &mut ResourceManager,
+    ) {
+        tracing::warn!(target: logger::UI, "Replacing Font texture {:?}", id);
+
+        self.remove_font(id, resource_manager);
+        self.add_font(id, img, resource_manager);
+    }
+
+    fn patch_font(
+        &mut self,
+        id: TextureId,
+        img: &ImageDelta,
+        resource_manager: &mut ResourceManager,
+    ) {
+        tracing::debug!(target: logger::UI, "Patching texture");
+        let texture = self.patch_texture(
+            resource_manager,
+            self.font_texture
+                .get(&id)
+                .cloned()
+                .expect("Cannot update unallocated texture"),
+            img,
+        );
+
+        let material_properties =
+            MaterialInstanceProperties::new("font", self.material).textures(&[texture]);
+
+        let material_instance = resource_manager.add::<MaterialInstance>(
+            material_properties,
+            ResourceLifetime::Static,
+            false,
+        );
+
+        let prev = std::mem::replace(self.font_texture.get_mut(&id).unwrap(), material_instance);
+        resource_manager.schedule_removal(&prev);
+    }
+
+    #[tracing::instrument(target = "profile", skip_all, level = "trace")]
+    fn cleanup_fonts(
         &mut self,
         ctx: &mut GfxContext,
         output: &mut FullOutput,
@@ -135,37 +170,7 @@ impl TextureManager {
         }
     }
 
-    fn import_texture(
-        &self,
-        resource_manager: &mut ResourceManager,
-        texture_handle: ResourceHandle<Texture>,
-    ) -> ResourceHandle<MaterialInstance> {
-        let material_properties =
-            MaterialInstanceProperties::new("font", self.material).textures(&[texture_handle]);
-
-        resource_manager.add::<MaterialInstance>(
-            material_properties,
-            ResourceLifetime::Static,
-            false,
-        )
-    }
-
-    #[tracing::instrument(target = "profile", skip_all, level = "trace")]
-    fn decode_texture(
-        &self,
-        resource_manager: &mut ResourceManager,
-        img: &ImageDelta,
-    ) -> ResourceHandle<MaterialInstance> {
-        match &img.image {
-            egui::ImageData::Color(color) => {
-                let texture_handle = self.decode_image(resource_manager, color);
-
-                self.import_texture(resource_manager, texture_handle)
-            }
-        }
-    }
-
-    pub fn decode_image(
+    fn decode_image(
         &self,
         resource_manager: &mut ResourceManager,
         color: &ColorImage,
