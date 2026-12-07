@@ -249,12 +249,8 @@ where
     }
 
     #[tracing::instrument(target = "profile", skip_all, level = "trace")]
-    fn post_update(
-        renderer: &mut Renderer,
-        ui: &mut UIRenderer,
-        resource_manager: SharedResourceManager,
-    ) {
-        ui.update(renderer.gfx.as_mut(), &mut resource_manager.lock());
+    fn post_update(ui: &mut UIRenderer, resource_manager: SharedResourceManager) {
+        ui.update(&mut resource_manager.lock());
     }
 
     #[tracing::instrument(target = "profile", skip_all, level = "trace")]
@@ -366,7 +362,7 @@ where
             // tick starts at 1
             context.set_tick(context.tick() + 1);
             runnable.update(context, delta);
-            Self::post_update(renderer, context.ui_mut(), resource_manager.clone());
+            Self::post_update(context.ui_mut(), resource_manager.clone());
         }
     }
 

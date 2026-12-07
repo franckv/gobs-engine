@@ -4,7 +4,7 @@ use egui::{ColorImage, FullOutput, TextureId, epaint::ImageDelta};
 
 use gobs_core::{GobsConfig, ImageExtent2D, ImageFormat, logger};
 use gobs_render::{
-    GfxContext, Material, MaterialInstance, MaterialInstanceProperties, MaterialsConfig, Texture,
+    Material, MaterialInstance, MaterialInstanceProperties, MaterialsConfig, Texture,
     TextureProperties, TextureUpdate as _,
 };
 use gobs_resource::{ResourceHandle, ResourceLifetime, ResourceManager};
@@ -34,30 +34,23 @@ impl TextureManager {
         self.font_texture.get(id).cloned()
     }
 
-    pub fn update(
-        &mut self,
-        ctx: &mut GfxContext,
-        output: &mut FullOutput,
-        resource_manager: &mut ResourceManager,
-    ) {
-        self.update_fonts(output, resource_manager);
-        self.cleanup_fonts(ctx, output, resource_manager);
-        output.textures_delta.clear();
-    }
-
     #[tracing::instrument(target = "profile", skip_all, level = "trace")]
-    fn update_fonts(&mut self, output: &mut FullOutput, resource_manager: &mut ResourceManager) {
-        for (id, imgs) in &output.textures_delta.set {
+    pub fn update(&mut self, output: &mut FullOutput, resource_manager: &mut ResourceManager) {
+        for (id, imgs) in output.textures_delta.set.drain() {
             for img in imgs {
                 tracing::debug!(target: logger::UI, "Updating font {:?}", id);
                 if img.pos.is_some() {
-                    self.patch_font(*id, img, resource_manager);
-                } else if self.font_texture.contains_key(id) {
-                    self.replace_font(*id, img, resource_manager);
+                    self.patch_font(id, &img, resource_manager);
+                } else if self.font_texture.contains_key(&id) {
+                    self.replace_font(id, &img, resource_manager);
                 } else {
-                    self.add_font(*id, img, resource_manager);
+                    self.add_font(id, &img, resource_manager);
                 }
             }
+        }
+
+        for id in output.textures_delta.free.drain() {
+            self.remove_font(id, resource_manager);
         }
     }
 
@@ -90,14 +83,17 @@ impl TextureManager {
     }
 
     fn remove_font(&mut self, id: TextureId, resource_manager: &mut ResourceManager) {
-        let handle = self.font_texture.remove(&id).unwrap();
-        if let Ok(material) = resource_manager.get(&handle) {
+        tracing::debug!(target: logger::UI, "Remove texture {:?}", id);
+
+        if let Some(handle) = self.font_texture.remove(&id)
+            && let Ok(material) = resource_manager.get(&handle)
+        {
             let textures = material.properties.textures.clone();
             for texture in textures {
                 resource_manager.schedule_removal(&texture);
             }
             resource_manager.schedule_removal(&handle);
-        };
+        }
     }
 
     fn replace_font(
@@ -139,35 +135,6 @@ impl TextureManager {
 
         let prev = std::mem::replace(self.font_texture.get_mut(&id).unwrap(), material_instance);
         resource_manager.schedule_removal(&prev);
-    }
-
-    #[tracing::instrument(target = "profile", skip_all, level = "trace")]
-    fn cleanup_fonts(
-        &mut self,
-        ctx: &mut GfxContext,
-        output: &mut FullOutput,
-        resource_manager: &mut ResourceManager,
-    ) {
-        for id in &output.textures_delta.free {
-            tracing::debug!(target: logger::UI, "Remove texture {:?}", id);
-
-            let material_handle = self.font_texture.remove(id);
-            let mut to_remove = Vec::new();
-
-            if let Some(material_handle) = material_handle {
-                let material = resource_manager.get_data(ctx, &material_handle);
-                if let Ok(material) = material {
-                    for texture in &material.properties.textures {
-                        to_remove.push(*texture);
-                    }
-                }
-                resource_manager.schedule_removal(&material_handle);
-            }
-
-            for texture in to_remove {
-                resource_manager.schedule_removal(&texture);
-            }
-        }
     }
 
     fn decode_image(

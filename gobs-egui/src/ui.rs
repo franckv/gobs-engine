@@ -73,9 +73,9 @@ impl UIRenderer {
     }
 
     #[tracing::instrument(target = "profile", skip_all, level = "trace")]
-    pub fn update(&mut self, ctx: &mut GfxContext, resource_manager: &mut ResourceManager) {
+    pub fn update(&mut self, resource_manager: &mut ResourceManager) {
         if let Some(output) = self.output.write().as_mut() {
-            self.textures.update(ctx, output, resource_manager);
+            self.textures.update(output, resource_manager);
         }
     }
 
