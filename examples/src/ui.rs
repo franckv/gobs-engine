@@ -1,4 +1,4 @@
-use std::marker::PhantomData;
+use std::{marker::PhantomData, sync::Arc};
 
 use egui::{ColorImage, TextureHandle};
 use egui_extras::{Column, TableBody, TableBuilder};
@@ -18,6 +18,7 @@ use gobs::{
     },
 };
 
+#[allow(unused)]
 pub struct Ui<C> {
     show_resources: bool,
     show_texture: bool,
@@ -32,6 +33,7 @@ pub struct Ui<C> {
     context: PhantomData<C>,
 }
 
+#[allow(unused)]
 impl<C> Ui<C>
 where
     C: GobsContext,
@@ -50,19 +52,19 @@ where
     }
 
     #[tracing::instrument(target = "profile", skip_all, level = "trace")]
-    pub fn draw(&mut self, _ctx: &mut C, _scene: &mut Scene, _delta: f32) {
-        // ctx.draw_ui(delta, |ui, app_info, resource_manager, renderer| {
-        //     self.draw_ui(ui, app_info, renderer, resource_manager, scene);
-        // });
+    pub fn draw(&mut self, ctx: &mut C, scene: &mut Scene, delta: f32) {
+        let info = ctx.info().clone();
+        ctx.ui_mut().draw_ui(delta, |ui| {
+            self.draw_ui(ui, info.clone(), scene);
+        });
     }
 
     #[tracing::instrument(target = "profile", skip_all, level = "trace")]
     fn draw_ui(
         &mut self,
         ui: &mut egui::Ui,
-        info: &AppInfo,
-        renderer: &mut Renderer,
-        resource_manager: &mut ResourceManager,
+        info: Arc<AppInfo>,
+        // resource_manager: &mut ResourceManager,
         scene: &mut Scene,
     ) {
         let s = ui.style_mut();
@@ -73,11 +75,11 @@ where
         egui::Panel::left("left").show(ui, |ui| {
             ui.heading(&info.name);
 
-            self.show_resources(ui, resource_manager);
+            // self.show_resources(ui, resource_manager);
 
-            self.draw_general(ui, renderer, scene);
+            // self.draw_general(ui, renderer, scene);
 
-            self.show_texture(renderer.gfx.as_mut(), ui, resource_manager);
+            // self.show_texture(renderer.gfx.as_mut(), ui, resource_manager);
 
             ui.separator();
 
@@ -90,12 +92,12 @@ where
             ui.separator();
         });
 
-        if self.selected_node != NodeId::default() {
-            egui::Panel::right("right").show(ui, |ui| {
-                self.draw_properties(ui, &mut scene.graph, resource_manager);
-                ui.separator();
-            });
-        }
+        // if self.selected_node != NodeId::default() {
+        //     egui::Panel::right("right").show(ui, |ui| {
+        //         self.draw_properties(ui, &mut scene.graph, resource_manager);
+        //         ui.separator();
+        //     });
+        // }
 
         self.ui_hovered = ui.egui_wants_pointer_input();
     }

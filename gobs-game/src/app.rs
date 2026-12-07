@@ -30,7 +30,6 @@ where
     pub timer: Timer,
     resource_manager: Option<SharedResourceManager>,
     renderer: Option<Renderer>,
-    ui: Option<UIRenderer>,
     config: GobsConfig,
 
     close_requested: bool,
@@ -106,12 +105,11 @@ where
     ) {
         if let Some(runnable) = &mut self.runnable
             && let Some(context) = &mut self.context
-            && let Some(ui) = &mut self.ui
         {
             tracing::trace!(target: logger::EVENTS, "evt={:?}", event);
 
             if let DeviceEvent::MouseMotion { delta } = event {
-                Self::process_input(context, ui, runnable, Input::MouseMotion(delta.0, delta.1))
+                Self::process_input(context, runnable, Input::MouseMotion(delta.0, delta.1))
             }
         }
     }
@@ -135,7 +133,6 @@ where
             timer: Timer::new(),
             resource_manager: None,
             renderer: None,
-            ui: None,
             config: Self::default_config(),
 
             close_requested: false,
@@ -158,15 +155,20 @@ where
 
         let resource_manager = Self::build_resource_manager(gfx.as_mut());
 
-        let mut context =
-            R::Context::new(&self.title, self.config.clone(), resource_manager.clone());
-        context.set_extent(gfx.get_extent());
-
         let ui = UIRenderer::new(
-            gfx.as_ref(),
+            gfx.get_extent(),
             self.config.clone(),
             &mut resource_manager.lock(),
         );
+
+        let mut context = R::Context::new(
+            &self.title,
+            self.config.clone(),
+            resource_manager.clone(),
+            ui,
+        );
+        context.set_extent(gfx.get_extent());
+
         let mut renderer = Renderer::new(gfx, self.config.clone(), &mut resource_manager.lock());
 
         let mut runnable = R::create_with_gfx(&mut context, renderer.gfx.as_mut())
@@ -177,7 +179,6 @@ where
         self.context = Some(context);
         self.runnable = Some(runnable);
         self.resource_manager = Some(resource_manager);
-        self.ui = Some(ui);
         self.renderer = Some(renderer);
     }
 
@@ -274,12 +275,11 @@ where
         if let Some(runnable) = &mut self.runnable
             && let Some(context) = &mut self.context
             && let Some(renderer) = &mut self.renderer
-            && let Some(ui) = &mut self.ui
         {
             renderer.resize();
             let extent = renderer.extent();
             let (width, height) = extent.into();
-            ui.resize(width, height);
+            context.ui_mut().resize(width, height);
             context.set_extent(extent);
             runnable.resize(context);
         }
@@ -288,7 +288,6 @@ where
     fn process_inputs(&mut self, event: winit::event::WindowEvent) {
         if let Some(runnable) = &mut self.runnable
             && let Some(context) = &mut self.context
-            && let Some(ui) = &mut self.ui
         {
             match event {
                 WindowEvent::KeyboardInput {
@@ -309,15 +308,15 @@ where
                         let key = key_code.into();
                         match state {
                             ElementState::Pressed => {
-                                Self::process_input(context, ui, runnable, Input::KeyPressed(key));
+                                Self::process_input(context, runnable, Input::KeyPressed(key));
                                 if let Some(text) = text {
                                     for c in text.chars().filter(|c| !c.is_control()) {
-                                        Self::process_input(context, ui, runnable, Input::Char(c));
+                                        Self::process_input(context, runnable, Input::Char(c));
                                     }
                                 }
                             }
                             ElementState::Released => {
-                                Self::process_input(context, ui, runnable, Input::KeyReleased(key));
+                                Self::process_input(context, runnable, Input::KeyReleased(key));
                             }
                         }
                     }
@@ -325,7 +324,6 @@ where
                 WindowEvent::CursorMoved { position, .. } => {
                     Self::process_input(
                         context,
-                        ui,
                         runnable,
                         Input::CursorMoved(position.x, position.y),
                     );
@@ -337,34 +335,23 @@ where
                             scroll as f32
                         }
                     };
-                    Self::process_input(context, ui, runnable, Input::MouseWheel(delta));
+                    Self::process_input(context, runnable, Input::MouseWheel(delta));
                 }
                 WindowEvent::MouseInput { button, state, .. } => match state {
-                    ElementState::Pressed => Self::process_input(
-                        context,
-                        ui,
-                        runnable,
-                        Input::MousePressed(button.into()),
-                    ),
-                    ElementState::Released => Self::process_input(
-                        context,
-                        ui,
-                        runnable,
-                        Input::MouseReleased(button.into()),
-                    ),
+                    ElementState::Pressed => {
+                        Self::process_input(context, runnable, Input::MousePressed(button.into()))
+                    }
+                    ElementState::Released => {
+                        Self::process_input(context, runnable, Input::MouseReleased(button.into()))
+                    }
                 },
                 _ => (),
             }
         }
     }
 
-    fn process_input(
-        context: &mut R::Context,
-        ui: &mut UIRenderer,
-        runnable: &mut R,
-        input: Input,
-    ) {
-        ui.input(input);
+    fn process_input(context: &mut R::Context, runnable: &mut R, input: Input) {
+        context.ui_mut().input(input);
         runnable.input(context, input);
     }
 
@@ -373,14 +360,13 @@ where
             && let Some(context) = &mut self.context
             && let Some(renderer) = &mut self.renderer
             && let Some(resource_manager) = &mut self.resource_manager
-            && let Some(ui) = &mut self.ui
             && runnable.should_update(context)
         {
             Self::pre_update(renderer, resource_manager.clone(), delta);
             // tick starts at 1
             context.set_tick(context.tick() + 1);
             runnable.update(context, delta);
-            Self::post_update(renderer, ui, resource_manager.clone());
+            Self::post_update(renderer, context.ui_mut(), resource_manager.clone());
         }
     }
 
@@ -389,7 +375,6 @@ where
             && let Some(context) = &mut self.context
             && let Some(renderer) = &mut self.renderer
             && let Some(resource_manager) = &mut self.resource_manager
-            && let Some(ui) = &mut self.ui
         {
             tracing::trace!(target: logger::EVENTS, "[Redraw] FPS: {}", renderer.fps());
 
@@ -402,7 +387,7 @@ where
                     renderer.resize();
                     let extent = renderer.extent();
                     let (width, height) = extent.into();
-                    ui.resize(width, height);
+                    context.ui_mut().resize(width, height);
                     context.set_extent(extent);
                 }
 
@@ -415,7 +400,7 @@ where
                             .draw_bounds(config.get_bool(RenderConfig::DrawBounds))
                             .draw_wire(config.get_bool(RenderConfig::DrawWire));
 
-                        builder.add_renderable(ui, RenderType::Ui)?;
+                        builder.add_renderable(context.ui(), RenderType::Ui)?;
 
                         runnable.extract(context, &mut |r| {
                             // TODO: handle panic

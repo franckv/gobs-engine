@@ -1,7 +1,8 @@
-use std::fmt::Debug;
+use std::{fmt::Debug, sync::Arc};
 
 use gobs_assets::gltf_load;
 use gobs_core::{GobsConfig, ImageExtent2D, logger};
+use gobs_egui::UIRenderer;
 use gobs_render::{
     MaterialInstance, MaterialsConfig, Mesh, RenderMaterialBuilder, RenderMeshBuilder,
     RenderModelBuilder, RenderTextureBuilder, Texture,
@@ -16,9 +17,18 @@ pub struct AppInfo {
 
 #[allow(async_fn_in_trait)]
 pub trait GobsContext {
-    fn new(name: &str, config: GobsConfig, resource_manager: SharedResourceManager) -> Self;
+    fn new(
+        name: &str,
+        config: GobsConfig,
+        resource_manager: SharedResourceManager,
+        ui: UIRenderer,
+    ) -> Self;
 
     fn config(&self) -> GobsConfig;
+    fn ui(&self) -> &UIRenderer;
+    fn ui_mut(&mut self) -> &mut UIRenderer;
+    fn info(&self) -> Arc<AppInfo>;
+
     fn extent(&self) -> ImageExtent2D;
     fn set_extent(&mut self, extent: ImageExtent2D);
     fn frame_number(&self) -> usize;
@@ -41,8 +51,9 @@ pub trait GobsContext {
 }
 
 pub struct GameContext {
-    app_info: AppInfo,
+    app_info: Arc<AppInfo>,
     config: GobsConfig,
+    ui: UIRenderer,
     extent: ImageExtent2D,
     frame_number: usize,
     tick: usize,
@@ -50,12 +61,18 @@ pub struct GameContext {
 }
 
 impl GobsContext for GameContext {
-    fn new(name: &str, config: GobsConfig, resource_manager: SharedResourceManager) -> Self {
+    fn new(
+        name: &str,
+        config: GobsConfig,
+        resource_manager: SharedResourceManager,
+        ui: UIRenderer,
+    ) -> Self {
         Self {
-            app_info: AppInfo {
+            app_info: Arc::new(AppInfo {
                 name: name.to_string(),
-            },
+            }),
             config,
+            ui,
             extent: ImageExtent2D::default(),
             frame_number: 0,
             tick: 0,
@@ -83,6 +100,18 @@ impl GobsContext for GameContext {
 
     fn config(&self) -> GobsConfig {
         self.config.clone()
+    }
+
+    fn ui(&self) -> &UIRenderer {
+        &self.ui
+    }
+
+    fn ui_mut(&mut self) -> &mut UIRenderer {
+        &mut self.ui
+    }
+
+    fn info(&self) -> Arc<AppInfo> {
+        self.app_info.clone()
     }
 
     fn extent(&self) -> ImageExtent2D {

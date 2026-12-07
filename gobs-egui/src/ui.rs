@@ -44,13 +44,13 @@ pub struct UIRenderer {
 
 impl UIRenderer {
     pub fn new(
-        ctx: &GfxContext,
+        extent: ImageExtent2D,
         config: GobsConfig,
         resource_manager: &mut ResourceManager,
     ) -> Self {
         let ectx = egui::Context::default();
 
-        let (width, height): (f32, f32) = ctx.get_extent().into();
+        let (width, height): (f32, f32) = extent.into();
 
         ectx.set_pixels_per_point(PIXEL_PER_POINT);
 
