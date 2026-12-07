@@ -1,8 +1,8 @@
 use std::{collections::HashMap, sync::Arc};
 
 use egui::{
-    ColorImage, Event, FullOutput, Modifiers, MouseWheelUnit, PointerButton, RawInput, Rect,
-    TextureId, TouchPhase,
+    ColorImage, Event, FullOutput, Modifiers, MouseWheelSource, MouseWheelUnit, PointerButton,
+    RawInput, Rect, TextureId, TouchPhase,
     epaint::{ImageDelta, Primitive},
 };
 use parking_lot::RwLock;
@@ -85,6 +85,9 @@ impl UIRenderer {
     pub fn update(&mut self, ctx: &mut GfxContext, resource_manager: &mut ResourceManager) {
         self.update_textures(resource_manager);
         self.cleanup_textures(ctx, resource_manager);
+        if let Some(t) = self.output.write().as_mut() {
+            t.textures_delta.clear();
+        }
     }
 
     fn get_key(key: Key) -> egui::Key {
@@ -235,6 +238,7 @@ impl UIRenderer {
                 delta: (0., delta).into(),
                 phase: TouchPhase::Move,
                 modifiers: Modifiers::NONE,
+                source: MouseWheelSource::Unknown,
             }),
             Input::CursorMoved(x, y) => {
                 self.mouse_position = (x as f32, y as f32);
@@ -255,51 +259,54 @@ impl UIRenderer {
     #[tracing::instrument(target = "profile", skip_all, level = "trace")]
     fn update_textures(&mut self, resource_manager: &mut ResourceManager) {
         if let Some(output) = self.output.write().as_ref() {
-            for (id, img) in &output.textures_delta.set {
-                tracing::debug!(target: logger::UI, "New texture {:?}", id);
-                if img.pos.is_some() {
-                    tracing::debug!(target: logger::UI, "Patching texture");
-                    let texture = self.patch_texture(
-                        resource_manager,
-                        self.font_texture
-                            .get(id)
-                            .cloned()
-                            .expect("Cannot update unallocated texture"),
-                        img,
-                    );
+            for (id, imgs) in &output.textures_delta.set {
+                for img in imgs {
+                    tracing::debug!(target: logger::UI, "New texture {:?}", id);
+                    if img.pos.is_some() {
+                        tracing::debug!(target: logger::UI, "Patching texture");
+                        let texture = self.patch_texture(
+                            resource_manager,
+                            self.font_texture
+                                .get(id)
+                                .cloned()
+                                .expect("Cannot update unallocated texture"),
+                            img,
+                        );
 
-                    let material_properties =
-                        MaterialInstanceProperties::new("font", self.material).textures(&[texture]);
+                        let material_properties =
+                            MaterialInstanceProperties::new("font", self.material)
+                                .textures(&[texture]);
 
-                    let material_instance = resource_manager.add::<MaterialInstance>(
-                        material_properties,
-                        ResourceLifetime::Static,
-                        false,
-                    );
+                        let material_instance = resource_manager.add::<MaterialInstance>(
+                            material_properties,
+                            ResourceLifetime::Static,
+                            false,
+                        );
 
-                    *self.font_texture.get_mut(id).unwrap() = material_instance;
-                } else if self.font_texture.contains_key(id) {
-                    tracing::warn!(target: logger::UI, "Replacing Font texture {:?}", id);
+                        *self.font_texture.get_mut(id).unwrap() = material_instance;
+                    } else if self.font_texture.contains_key(id) {
+                        tracing::warn!(target: logger::UI, "Replacing Font texture {:?}", id);
 
-                    let old_material_handle = self.font_texture.remove(id).unwrap();
+                        let old_material_handle = self.font_texture.remove(id).unwrap();
 
-                    if let Ok(old_material) = resource_manager.get(&old_material_handle) {
-                        let old_textures = old_material.properties.textures.clone();
-                        for old_texture in old_textures {
-                            resource_manager.schedule_removal(&old_texture);
-                        }
-                        resource_manager.schedule_removal(&old_material_handle);
+                        if let Ok(old_material) = resource_manager.get(&old_material_handle) {
+                            let old_textures = old_material.properties.textures.clone();
+                            for old_texture in old_textures {
+                                resource_manager.schedule_removal(&old_texture);
+                            }
+                            resource_manager.schedule_removal(&old_material_handle);
 
+                            let texture = self.decode_texture(resource_manager, img);
+
+                            self.font_texture.insert(*id, texture);
+                            tracing::trace!(target: logger::UI, "Texture reloaded");
+                        };
+                    } else {
+                        tracing::debug!(target: logger::UI, "Allocate new texture");
                         let texture = self.decode_texture(resource_manager, img);
-
                         self.font_texture.insert(*id, texture);
-                        tracing::trace!(target: logger::UI, "Texture reloaded");
-                    };
-                } else {
-                    tracing::debug!(target: logger::UI, "Allocate new texture");
-                    let texture = self.decode_texture(resource_manager, img);
-                    self.font_texture.insert(*id, texture);
-                    tracing::trace!(target: logger::UI, "Texture loaded");
+                        tracing::trace!(target: logger::UI, "Texture loaded");
+                    }
                 }
             }
         }
@@ -366,7 +373,7 @@ impl UIRenderer {
         resource_manager: &mut ResourceManager,
         color: &ColorImage,
     ) -> ResourceHandle<Texture> {
-        let bytes: Vec<u8> = bytemuck::cast_slice(color.pixels.as_ref()).to_vec();
+        let bytes: Vec<u8> = bytemuck::cast_slice(color.pixels()).to_vec();
 
         let texture_properties = TextureProperties::with_data(
             "Font texture",
@@ -387,7 +394,7 @@ impl UIRenderer {
     ) -> ResourceHandle<Texture> {
         match &img.image {
             egui::ImageData::Color(color) => {
-                let bytes: &[u8] = bytemuck::cast_slice(color.pixels.as_ref());
+                let bytes: &[u8] = bytemuck::cast_slice(color.pixels());
 
                 let pos = img.pos.expect("Can only patch texture with start position");
 

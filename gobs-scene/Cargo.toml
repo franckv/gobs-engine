@@ -17,5 +17,3 @@ tracing = { workspace = true }
 [dev-dependencies]
 tracing-subscriber = { workspace = true }
 
-[build-dependencies]
-fs_extra = { workspace = true }

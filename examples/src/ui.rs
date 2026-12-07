@@ -517,7 +517,7 @@ where
                         });
                     };
                     let texture = self.texture_view.as_ref().unwrap();
-                    ui.image((texture.id(), texture.size_vec2()));
+                    ui.image((texture.id(), texture.resolution_vec2()));
                 }
             });
 
