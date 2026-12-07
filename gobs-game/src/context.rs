@@ -28,6 +28,7 @@ pub trait GobsContext {
     fn ui(&self) -> &UIRenderer;
     fn ui_mut(&mut self) -> &mut UIRenderer;
     fn info(&self) -> Arc<AppInfo>;
+    fn resource_manager(&self) -> SharedResourceManager;
 
     fn extent(&self) -> ImageExtent2D;
     fn set_extent(&mut self, extent: ImageExtent2D);
@@ -112,6 +113,10 @@ impl GobsContext for GameContext {
 
     fn info(&self) -> Arc<AppInfo> {
         self.app_info.clone()
+    }
+
+    fn resource_manager(&self) -> SharedResourceManager {
+        self.resource_manager.clone()
     }
 
     fn extent(&self) -> ImageExtent2D {

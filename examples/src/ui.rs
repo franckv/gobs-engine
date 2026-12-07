@@ -10,7 +10,9 @@ use gobs::{
     render::{
         GfxContext, Material, MaterialInstance, Mesh, Pipeline, Renderer, Texture, TextureLoader,
     },
-    resource::{ResourceHandle, ResourceManager, ResourceProperties, ResourceType},
+    resource::{
+        ResourceHandle, ResourceManager, ResourceProperties, ResourceType, SharedResourceManager,
+    },
     scene::{
         components::{NodeId, NodeValue},
         graph::{node::Node, scenegraph::SceneGraph},
@@ -54,8 +56,10 @@ where
     #[tracing::instrument(target = "profile", skip_all, level = "trace")]
     pub fn draw(&mut self, ctx: &mut C, scene: &mut Scene, delta: f32) {
         let info = ctx.info().clone();
+        let resource_manager = ctx.resource_manager();
+
         ctx.ui_mut().draw_ui(delta, |ui| {
-            self.draw_ui(ui, info.clone(), scene);
+            self.draw_ui(ui, info.clone(), resource_manager.clone(), scene);
         });
     }
 
@@ -64,7 +68,7 @@ where
         &mut self,
         ui: &mut egui::Ui,
         info: Arc<AppInfo>,
-        // resource_manager: &mut ResourceManager,
+        resource_manager: SharedResourceManager,
         scene: &mut Scene,
     ) {
         let s = ui.style_mut();
@@ -75,7 +79,7 @@ where
         egui::Panel::left("left").show(ui, |ui| {
             ui.heading(&info.name);
 
-            // self.show_resources(ui, resource_manager);
+            self.show_resources(ui, &resource_manager.lock());
 
             // self.draw_general(ui, renderer, scene);
 
@@ -92,12 +96,12 @@ where
             ui.separator();
         });
 
-        // if self.selected_node != NodeId::default() {
-        //     egui::Panel::right("right").show(ui, |ui| {
-        //         self.draw_properties(ui, &mut scene.graph, resource_manager);
-        //         ui.separator();
-        //     });
-        // }
+        if self.selected_node != NodeId::default() {
+            egui::Panel::right("right").show(ui, |ui| {
+                self.draw_properties(ui, &mut scene.graph, &resource_manager.lock());
+                ui.separator();
+            });
+        }
 
         self.ui_hovered = ui.egui_wants_pointer_input();
     }
