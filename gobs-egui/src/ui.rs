@@ -73,8 +73,7 @@ impl UIRenderer {
         self.textures
             .update(&mut output, &mut self.resource_manager.lock());
 
-        self.drop_model();
-        self.model = self.load_model(output);
+        self.load_model(output);
     }
 
     fn get_key(key: Key) -> egui::Key {
@@ -255,8 +254,10 @@ impl UIRenderer {
     }
 
     #[tracing::instrument(target = "profile", skip_all, level = "trace")]
-    fn load_model(&self, output: FullOutput) -> Option<Arc<Model>> {
+    fn load_model(&mut self, output: FullOutput) {
         tracing::debug!(target: logger::UI, "Loading model");
+
+        self.drop_model();
 
         let span = tracing::span!(target: logger::PROFILE, Level::TRACE, "Tesselate").entered();
 
@@ -267,7 +268,7 @@ impl UIRenderer {
         tracing::debug!(target: logger::UI, "Load {} primitives", primitives.len());
 
         if primitives.is_empty() {
-            return None;
+            return;
         }
 
         let mut layer = 1;
@@ -335,7 +336,8 @@ impl UIRenderer {
         for (mesh, material) in meshes {
             model = model.with_mesh(mesh).with_material(material);
         }
-        Some(model.build())
+
+        self.model = Some(model.build());
     }
 
     pub fn resize(&mut self, width: u32, height: u32) {
