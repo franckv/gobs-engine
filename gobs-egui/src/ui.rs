@@ -283,7 +283,11 @@ impl UIRenderer {
                             false,
                         );
 
-                        *self.font_texture.get_mut(id).unwrap() = material_instance;
+                        let prev = std::mem::replace(
+                            self.font_texture.get_mut(id).unwrap(),
+                            material_instance,
+                        );
+                        resource_manager.schedule_removal(&prev);
                     } else if self.font_texture.contains_key(id) {
                         tracing::warn!(target: logger::UI, "Replacing Font texture {:?}", id);
 
