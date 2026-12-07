@@ -158,7 +158,7 @@ where
         let ui = UIRenderer::new(
             gfx.get_extent(),
             self.config.clone(),
-            &mut resource_manager.lock(),
+            resource_manager.clone(),
         );
 
         let mut context = R::Context::new(
@@ -236,7 +236,7 @@ where
     }
 
     #[tracing::instrument(target = "profile", skip_all, level = "trace")]
-    fn pre_update(renderer: &mut Renderer, resource_manager: SharedResourceManager, delta: f32) {
+    fn update(renderer: &mut Renderer, resource_manager: SharedResourceManager, delta: f32) {
         renderer.update(delta);
 
         let mut resource_manager = resource_manager.lock();
@@ -246,11 +246,6 @@ where
         resource_manager.update::<Pipeline, GfxContext>(renderer.gfx.as_mut());
         resource_manager.update::<Material, GfxContext>(renderer.gfx.as_mut());
         resource_manager.update::<MaterialInstance, GfxContext>(renderer.gfx.as_mut());
-    }
-
-    #[tracing::instrument(target = "profile", skip_all, level = "trace")]
-    fn post_update(ui: &mut UIRenderer, resource_manager: SharedResourceManager) {
-        ui.update(&mut resource_manager.lock());
     }
 
     #[tracing::instrument(target = "profile", skip_all, level = "trace")]
@@ -358,11 +353,10 @@ where
             && let Some(resource_manager) = &mut self.resource_manager
             && runnable.should_update(context)
         {
-            Self::pre_update(renderer, resource_manager.clone(), delta);
+            Self::update(renderer, resource_manager.clone(), delta);
             // tick starts at 1
             context.set_tick(context.tick() + 1);
             runnable.update(context, delta);
-            Self::post_update(context.ui_mut(), resource_manager.clone());
         }
     }
 

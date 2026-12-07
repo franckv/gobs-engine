@@ -12,7 +12,7 @@ use gobs_graphics::BoundingBox;
 use gobs_render::{
     GfxContext, Model, RenderBatch, RenderFlags, RenderMeshBuilder, RenderModelBuilder, Renderable,
 };
-use gobs_resource::{ResourceError, ResourceManager, SharedResourceManager};
+use gobs_resource::{ResourceError, SharedResourceManager};
 
 use crate::texture::TextureManager;
 
@@ -28,6 +28,7 @@ struct UIVertex {
 
 pub struct UIRenderer {
     ectx: egui::Context,
+    resource_manager: SharedResourceManager,
     width: f32,
     height: f32,
     textures: TextureManager,
@@ -40,7 +41,7 @@ impl UIRenderer {
     pub fn new(
         extent: ImageExtent2D,
         config: GobsConfig,
-        resource_manager: &mut ResourceManager,
+        resource_manager: SharedResourceManager,
     ) -> Self {
         let ectx = egui::Context::default();
 
@@ -48,10 +49,11 @@ impl UIRenderer {
 
         ectx.set_pixels_per_point(PIXEL_PER_POINT);
 
-        let textures = TextureManager::new(config, resource_manager);
+        let textures = TextureManager::new(config, &mut resource_manager.lock());
 
         UIRenderer {
             ectx,
+            resource_manager,
             width,
             height,
             textures,
@@ -67,16 +69,12 @@ impl UIRenderer {
         F: FnMut(&mut egui::Ui),
     {
         let input = self.prepare_inputs(delta);
-        let output = self.ectx.run_ui(input, callback);
+        let mut output = self.ectx.run_ui(input, callback);
+
+        self.textures
+            .update(&mut output, &mut self.resource_manager.lock());
 
         self.output.write().replace(output);
-    }
-
-    #[tracing::instrument(target = "profile", skip_all, level = "trace")]
-    pub fn update(&mut self, resource_manager: &mut ResourceManager) {
-        if let Some(output) = self.output.write().as_mut() {
-            self.textures.update(output, resource_manager);
-        }
     }
 
     fn get_key(key: Key) -> egui::Key {
