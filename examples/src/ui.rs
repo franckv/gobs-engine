@@ -52,12 +52,14 @@ where
     }
 
     #[tracing::instrument(target = "profile", skip_all, level = "trace")]
-    pub fn draw(&mut self, ctx: &mut C, scene: &mut Scene, delta: f32) {
+    pub fn draw(&mut self, ctx: &mut C, scene: &mut Scene, delta: f32, visible: bool) {
         let info = ctx.info().clone();
         let resource_manager = ctx.resource_manager();
 
         ctx.ui_mut().draw_ui(delta, |ui| {
-            self.draw_ui(ui, info.clone(), resource_manager.clone(), scene);
+            if visible {
+                self.draw_ui(ui, info.clone(), resource_manager.clone(), scene);
+            }
         });
     }
 

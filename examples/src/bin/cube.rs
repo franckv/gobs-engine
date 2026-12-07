@@ -69,9 +69,8 @@ impl<Context: GobsContext> GobsGame for App<Context> {
                 .update_camera(camera, transform, delta)
         });
 
-        if self.input.draw_ui {
-            self.ui.draw(ctx, &mut self.scene, delta);
-        }
+        self.ui
+            .draw(ctx, &mut self.scene, delta, self.input.draw_ui);
 
         self.scene.update(delta);
     }
