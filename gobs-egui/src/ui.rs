@@ -4,7 +4,6 @@ use egui::{
     Event, FullOutput, Modifiers, MouseWheelSource, MouseWheelUnit, PointerButton, RawInput, Rect,
     TouchPhase, epaint::Primitive,
 };
-use parking_lot::RwLock;
 use tracing::Level;
 
 use gobs_core::{GobsConfig, ImageExtent2D, Input, Key, MouseButton, Transform, logger};
@@ -34,7 +33,7 @@ pub struct UIRenderer {
     textures: TextureManager,
     input: Vec<Input>,
     mouse_position: (f32, f32),
-    output: RwLock<Option<FullOutput>>,
+    model: Option<Arc<Model>>,
 }
 
 impl UIRenderer {
@@ -59,7 +58,7 @@ impl UIRenderer {
             textures,
             input: Vec::new(),
             mouse_position: (0., 0.),
-            output: RwLock::new(None),
+            model: None,
         }
     }
 
@@ -74,7 +73,8 @@ impl UIRenderer {
         self.textures
             .update(&mut output, &mut self.resource_manager.lock());
 
-        self.output.write().replace(output);
+        self.drop_model();
+        self.model = self.load_model(output);
     }
 
     fn get_key(key: Key) -> egui::Key {
@@ -244,11 +244,18 @@ impl UIRenderer {
     }
 
     #[tracing::instrument(target = "profile", skip_all, level = "trace")]
-    fn load_model(
-        &self,
-        resource_manager: SharedResourceManager,
-        output: FullOutput,
-    ) -> Option<Arc<Model>> {
+    fn drop_model(&mut self) {
+        let resource_manager = &mut self.resource_manager.lock();
+
+        if let Some(model) = self.model.take() {
+            for (mesh, _) in &model.meshes {
+                resource_manager.schedule_removal(mesh);
+            }
+        }
+    }
+
+    #[tracing::instrument(target = "profile", skip_all, level = "trace")]
+    fn load_model(&self, output: FullOutput) -> Option<Arc<Model>> {
         tracing::debug!(target: logger::UI, "Loading model");
 
         let span = tracing::span!(target: logger::PROFILE, Level::TRACE, "Tesselate").entered();
@@ -307,11 +314,10 @@ impl UIRenderer {
                 let vertices = bytemuck::cast_slice(&vertices).to_vec();
 
                 let material = self.textures.font_by_id(&m.texture_id).unwrap();
-                let mesh = RenderMeshBuilder::new(resource_manager.clone(), "ui")
+                let mesh = RenderMeshBuilder::new(self.resource_manager.clone(), "ui")
                     .with_bytes(vertices, m.indices.clone())
                     .for_material(material)
                     .with_layer(layer)
-                    .transient(true)
                     .build();
 
                 meshes.push((mesh, material));
@@ -324,7 +330,7 @@ impl UIRenderer {
             span.exit();
         }
 
-        let mut model = RenderModelBuilder::new(resource_manager.clone(), "ui");
+        let mut model = RenderModelBuilder::new(self.resource_manager.clone(), "ui");
 
         for (mesh, material) in meshes {
             model = model.with_mesh(mesh).with_material(material);
@@ -349,22 +355,20 @@ impl Renderable for UIRenderer {
         bounding_box: Option<BoundingBox>,
         render_flags: RenderFlags,
     ) -> Result<(), ResourceError> {
-        if let Some(output) = self.output.write().take() {
+        if let Some(model) = self.model.clone() {
             let transform = match transform {
                 Some(transform) => transform,
                 None => Transform::IDENTITY,
             };
 
-            if let Some(model) = self.load_model(resource_manager.clone(), output) {
-                batch.add_model(
-                    ctx,
-                    &mut resource_manager.lock(),
-                    model,
-                    transform,
-                    bounding_box,
-                    render_flags,
-                )?;
-            }
+            batch.add_model(
+                ctx,
+                &mut resource_manager.lock(),
+                model,
+                transform,
+                bounding_box,
+                render_flags,
+            )?;
 
             batch.add_extent_data(ImageExtent2D::new(self.width as u32, self.height as u32));
         }
