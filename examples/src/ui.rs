@@ -7,9 +7,7 @@ use glam::Vec3;
 use gobs::{
     core::Transform,
     game::{AppInfo, GobsContext},
-    render::{
-        GfxContext, Material, MaterialInstance, Mesh, Pipeline, Renderer, Texture, TextureLoader,
-    },
+    render::{Material, MaterialInstance, Mesh, Pipeline, Renderer, Texture, TextureLoader},
     resource::{
         ResourceHandle, ResourceManager, ResourceProperties, ResourceType, SharedResourceManager,
     },
@@ -83,7 +81,7 @@ where
 
             // self.draw_general(ui, renderer, scene);
 
-            // self.show_texture(renderer.gfx.as_mut(), ui, resource_manager);
+            self.show_texture(ui, &resource_manager.lock());
 
             ui.separator();
 
@@ -500,20 +498,14 @@ where
     }
 
     #[tracing::instrument(target = "profile", skip_all, level = "trace")]
-    fn show_texture(
-        &mut self,
-        ctx: &mut GfxContext,
-        ui: &egui::Ui,
-        resource_manager: &mut ResourceManager,
-    ) {
+    fn show_texture(&mut self, ui: &egui::Ui, resource_manager: &ResourceManager) {
         let mut show_texture = self.show_texture;
 
         egui::Window::new("Texture")
             .open(&mut show_texture)
             .show(ui, |ui| {
                 if let Some(texture) = self.selected_texture {
-                    let texture_properties =
-                        resource_manager.get_data(ctx, &texture).unwrap().properties;
+                    let texture_properties = &resource_manager.get(&texture).unwrap().properties;
 
                     if self.texture_view.is_none() {
                         let mut format = texture_properties.format.clone();
