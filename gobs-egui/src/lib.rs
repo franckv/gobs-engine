@@ -1,3 +1,4 @@
+mod texture;
 mod ui;
 
 use thiserror::Error;
