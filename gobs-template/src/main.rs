@@ -4,7 +4,8 @@ use gobs::{
     core::{Color, Input, Transform},
     game::{AppError, Application, GameContext, GobsContext, GobsGame},
     glam::Quat,
-    render::{RenderError, RenderType, Shapes},
+    graphics::Shapes,
+    render::Renderable,
     scene::{Scene, components::NodeValue},
 };
 
@@ -19,7 +20,7 @@ impl<Context: GobsContext> GobsGame for App<Context> {
     async fn create(ctx: &mut Context) -> Result<Self, AppError> {
         let scene = ctx
             .new_scene()
-            .with_ortho_camera([0., 0., 1.])
+            .with_ortho_camera(ctx.extent(), [0., 0., 1.])
             .with_light(Color::WHITE, [0., 0., 10.])
             .build();
 
@@ -33,15 +34,14 @@ impl<Context: GobsContext> GobsGame for App<Context> {
         self.scene.update(delta);
     }
 
-    fn render(&mut self, ctx: &mut Context) -> Result<(), RenderError> {
-        ctx.render()?
-            .with_renderable(&self.scene, RenderType::Scene)?
-            .build()
+    fn extract(&mut self, _ctx: &mut Self::Context, draw: &mut dyn FnMut(&dyn Renderable)) {
+        draw(&self.scene);
     }
 
     fn input(&mut self, _ctx: &mut Context, _input: Input) {}
 
-    fn resize(&mut self, _ctx: &mut Context, width: u32, height: u32) {
+    fn resize(&mut self, ctx: &mut Context) {
+        let (width, height) = ctx.extent().into();
         self.scene.resize(width, height);
     }
 
@@ -51,7 +51,7 @@ impl<Context: GobsContext> GobsGame for App<Context> {
         let material = ctx.new_material("color").from_base("color").build();
 
         let mesh = ctx
-            .new_mesh()
+            .new_mesh("triangle")
             .with_geometry(Shapes::triangle(
                 &[Color::RED, Color::GREEN, Color::BLUE],
                 1.,

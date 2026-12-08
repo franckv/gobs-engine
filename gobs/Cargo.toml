@@ -4,6 +4,10 @@ version = { workspace = true }
 authors = { workspace = true }
 edition = { workspace = true }
 
+[[example]]
+name = "template"
+path = "../gobs-template/src/main.rs"
+
 [dependencies]
 gobs-assets = { workspace = true }
 gobs-core = { workspace = true }
