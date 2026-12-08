@@ -56,7 +56,7 @@ impl<Context: GobsContext> GobsGame for App<Context> {
             let tick = ctx.tick();
 
             if let Some(id) = self.starting_cube
-                && tick == 99
+                && tick >= 99
             {
                 self.despawn_cube(ctx, id);
 
