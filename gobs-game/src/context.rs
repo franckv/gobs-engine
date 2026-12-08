@@ -81,24 +81,6 @@ impl GobsContext for GameContext {
         }
     }
 
-    // fn get_attachment(&self, label: &str) -> Option<Handle> {
-    //     Some(self.renderer.graph.resource_manager.image(label))
-    // }
-
-    // fn draw_ui<F>(&mut self, delta: f32, mut callback: F)
-    // where
-    //     F: FnMut(&mut egui::Ui, &AppInfo, &mut ResourceManager, &mut Renderer),
-    // {
-    //     self.ui.draw_ui(delta, |ui| {
-    //         callback(
-    //             ui,
-    //             &self.app_info,
-    //             &mut self.resource_manager.lock(),
-    //             &mut self.renderer,
-    //         )
-    //     });
-    // }
-
     fn config(&self) -> GobsConfig {
         self.config.clone()
     }
