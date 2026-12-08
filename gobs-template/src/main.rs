@@ -72,10 +72,6 @@ impl<Context: GobsContext> GobsGame for App<Context> {
             .insert(self.scene.graph.root, NodeValue::Model(triangle), transform);
     }
 
-    fn should_update(&mut self, _ctx: &mut Context) -> bool {
-        true
-    }
-
     fn close(&mut self, _ctx: &mut Context) {}
 }
 
