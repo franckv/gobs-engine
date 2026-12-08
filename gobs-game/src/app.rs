@@ -364,8 +364,6 @@ where
         {
             tracing::trace!(target: logger::EVENTS, "[Redraw] FPS: {}", renderer.fps());
 
-            Self::update_frame(renderer, resource_manager.clone(), delta);
-
             context.set_frame_number(renderer.frame_number());
 
             if !renderer.gfx.is_minimized() {
@@ -378,6 +376,8 @@ where
                     context.ui_mut().resize(width, height);
                     context.set_extent(extent);
                 }
+
+                Self::update_frame(renderer, resource_manager.clone(), delta);
 
                 match runnable.render(context, renderer.gfx.as_mut()) {
                     Ok(RenderMode::Bypass) => (),
