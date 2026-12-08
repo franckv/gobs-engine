@@ -117,10 +117,6 @@ impl<Context: GobsContext> GobsGame for App<Context> {
 
     async fn start(&mut self, _ctx: &mut Context) {}
 
-    fn should_update(&mut self, _ctx: &mut Context) -> bool {
-        true
-    }
-
     fn close(&mut self, _ctx: &mut Context) {
         tracing::info!(target: logger::APP, "Closed");
     }

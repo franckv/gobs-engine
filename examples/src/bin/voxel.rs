@@ -170,60 +170,58 @@ impl<Context: GobsContext> GobsGame for App<Context> {
         self.load_sphere();
     }
 
-    fn should_update(&mut self, _ctx: &mut Context) -> bool {
-        self.input.process_updates
-    }
-
     fn update(&mut self, ctx: &mut Context, delta: f32) {
         self.input.update(delta);
 
-        self.input.controller.update_camera(
-            &mut self.world.camera,
-            &mut self.world.camera_transform,
-            delta,
-        );
+        if self.input.process_updates {
+            self.input.controller.update_camera(
+                &mut self.world.camera,
+                &mut self.world.camera_transform,
+                delta,
+            );
 
-        let camera_position = self.world.camera_transform.translation();
-        self.world.voxels.reveal(camera_position.into());
+            let camera_position = self.world.camera_transform.translation();
+            self.world.voxels.reveal(camera_position.into());
 
-        // ctx.lock_mouse(self.input.controller.lock_mouse());
+            // ctx.lock_mouse(self.input.controller.lock_mouse());
 
-        let chunk_positions: Vec<[i32; 3]> = self.world.voxels.chunks().collect();
+            let chunk_positions: Vec<[i32; 3]> = self.world.voxels.chunks().collect();
 
-        let mut count = 0;
-        for pos in &chunk_positions {
-            if let Some(chunk) = self.world.voxels.get_chunk_mut(*pos)
-                && chunk.is_dirty()
-            {
-                let geometry =
-                    chunk.meshify_solid(&[Color::RED, Color::BLUE], |_data, face| match face {
-                        VoxelFace::Up => 0,
-                        VoxelFace::Down => 0,
-                        VoxelFace::Left => 1,
-                        VoxelFace::Right => 1,
-                        VoxelFace::Front => 1,
-                        VoxelFace::Back => 1,
-                    });
+            let mut count = 0;
+            for pos in &chunk_positions {
+                if let Some(chunk) = self.world.voxels.get_chunk_mut(*pos)
+                    && chunk.is_dirty()
+                {
+                    let geometry =
+                        chunk.meshify_solid(&[Color::RED, Color::BLUE], |_data, face| match face {
+                            VoxelFace::Up => 0,
+                            VoxelFace::Down => 0,
+                            VoxelFace::Left => 1,
+                            VoxelFace::Right => 1,
+                            VoxelFace::Front => 1,
+                            VoxelFace::Back => 1,
+                        });
 
-                let mesh = ctx
-                    .new_mesh("voxel")
-                    .with_geometry(geometry)
-                    .for_material(self.world.material)
-                    .build();
+                    let mesh = ctx
+                        .new_mesh("voxel")
+                        .with_geometry(geometry)
+                        .for_material(self.world.material)
+                        .build();
 
-                let model = ctx
-                    .new_model("voxel")
-                    .with_mesh(mesh)
-                    .with_material(self.world.material)
-                    .build();
+                    let model = ctx
+                        .new_model("voxel")
+                        .with_mesh(mesh)
+                        .with_material(self.world.material)
+                        .build();
 
-                self.world.meshes.insert(*pos, model);
-                count += 1;
+                    self.world.meshes.insert(*pos, model);
+                    count += 1;
+                }
             }
-        }
 
-        if count > 0 {
-            tracing::info!(target: logger::APP, "{} meshes added", count);
+            if count > 0 {
+                tracing::info!(target: logger::APP, "{} meshes added", count);
+            }
         }
     }
 

@@ -85,7 +85,7 @@ where
                 }
 
                 self.process_simulation(delta);
-                self.process_render().unwrap();
+                self.process_render(delta).unwrap();
             }
             _ => self.process_inputs(event),
         }
@@ -236,7 +236,7 @@ where
     }
 
     #[tracing::instrument(target = "profile", skip_all, level = "trace")]
-    fn update(renderer: &mut Renderer, resource_manager: SharedResourceManager, delta: f32) {
+    fn update_frame(renderer: &mut Renderer, resource_manager: SharedResourceManager, delta: f32) {
         renderer.update(delta);
 
         let mut resource_manager = resource_manager.lock();
@@ -349,24 +349,22 @@ where
     fn process_simulation(&mut self, delta: f32) {
         if let Some(runnable) = &mut self.runnable
             && let Some(context) = &mut self.context
-            && let Some(renderer) = &mut self.renderer
-            && let Some(resource_manager) = &mut self.resource_manager
-            && runnable.should_update(context)
         {
-            Self::update(renderer, resource_manager.clone(), delta);
             // tick starts at 1
             context.set_tick(context.tick() + 1);
             runnable.update(context, delta);
         }
     }
 
-    fn process_render(&mut self) -> Result<(), RenderError> {
+    fn process_render(&mut self, delta: f32) -> Result<(), RenderError> {
         if let Some(runnable) = &mut self.runnable
             && let Some(context) = &mut self.context
             && let Some(renderer) = &mut self.renderer
             && let Some(resource_manager) = &mut self.resource_manager
         {
             tracing::trace!(target: logger::EVENTS, "[Redraw] FPS: {}", renderer.fps());
+
+            Self::update_frame(renderer, resource_manager.clone(), delta);
 
             context.set_frame_number(renderer.frame_number());
 
@@ -452,9 +450,6 @@ pub trait GobsGame: Sized {
     }
     async fn start(&mut self, ctx: &mut Self::Context);
     fn update(&mut self, ctx: &mut Self::Context, delta: f32);
-    fn should_update(&mut self, _ctx: &mut Self::Context) -> bool {
-        true
-    }
     fn extract(&mut self, _ctx: &mut Self::Context, _draw: &mut dyn FnMut(&dyn Renderable)) {}
     fn render(
         &mut self,

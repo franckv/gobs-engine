@@ -36,10 +36,6 @@ impl<Context: GobsContext> GobsGame for App<Context> {
         self.init(ctx);
     }
 
-    fn should_update(&mut self, _ctx: &mut Context) -> bool {
-        self.input.process_updates
-    }
-
     fn update(&mut self, ctx: &mut Context, delta: f32) {
         self.input.update(delta);
 
@@ -55,13 +51,13 @@ impl<Context: GobsContext> GobsGame for App<Context> {
 
                 true
             });
-        }
 
-        self.scene.update_camera(|transform, camera| {
-            self.input
-                .controller
-                .update_camera(camera, transform, delta)
-        });
+            self.scene.update_camera(|transform, camera| {
+                self.input
+                    .controller
+                    .update_camera(camera, transform, delta)
+            });
+        }
 
         self.ui
             .draw(ctx, &mut self.scene, delta, self.input.draw_ui);

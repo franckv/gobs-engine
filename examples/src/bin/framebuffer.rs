@@ -33,10 +33,6 @@ impl<Context: GobsContext> GobsGame for App<Context> {
         })
     }
 
-    fn should_update(&mut self, _ctx: &mut Context) -> bool {
-        self.input.process_updates
-    }
-
     fn update(&mut self, ctx: &mut Context, delta: f32) {
         self.input.update(delta);
 

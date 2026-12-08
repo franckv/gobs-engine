@@ -49,51 +49,49 @@ impl<Context: GobsContext> GobsGame for App<Context> {
         self.init(ctx).await;
     }
 
-    fn should_update(&mut self, _ctx: &mut Context) -> bool {
-        self.input.process_updates
-    }
-
     fn update(&mut self, ctx: &mut Context, delta: f32) {
         self.input.update(delta);
 
-        let tick = ctx.tick();
+        if self.input.process_updates {
+            let tick = ctx.tick();
 
-        if let Some(id) = self.starting_cube
-            && tick == 99
-        {
-            self.despawn_cube(ctx, id);
+            if let Some(id) = self.starting_cube
+                && tick == 99
+            {
+                self.despawn_cube(ctx, id);
 
-            self.starting_cube = None;
-        }
+                self.starting_cube = None;
+            }
 
-        if tick > 0 && tick.is_multiple_of(99) && self.n_cubes < 6 {
-            self.spawn_cube(ctx);
-        }
+            if tick > 0 && tick.is_multiple_of(99) && self.n_cubes < 6 {
+                self.spawn_cube(ctx);
+            }
 
-        let angular_speed = 10.;
+            let angular_speed = 10.;
 
-        self.scene
-            .graph
-            .visit_update(self.scene.graph.root, &mut |node| {
-                if let NodeValue::Model(_) = node.base.value {
-                    node.update_transform(|transform| {
-                        transform.rotate(Quat::from_axis_angle(
-                            Vec3::Y,
-                            (angular_speed * delta).to_radians(),
-                        ));
+            self.scene
+                .graph
+                .visit_update(self.scene.graph.root, &mut |node| {
+                    if let NodeValue::Model(_) = node.base.value {
+                        node.update_transform(|transform| {
+                            transform.rotate(Quat::from_axis_angle(
+                                Vec3::Y,
+                                (angular_speed * delta).to_radians(),
+                            ));
 
-                        true
-                    });
-                }
+                            true
+                        });
+                    }
 
-                false
+                    false
+                });
+
+            self.scene.update_camera(|transform, camera| {
+                self.input
+                    .controller
+                    .update_camera(camera, transform, delta)
             });
-
-        self.scene.update_camera(|transform, camera| {
-            self.input
-                .controller
-                .update_camera(camera, transform, delta)
-        });
+        }
 
         self.ui
             .draw(ctx, &mut self.scene, delta, self.input.draw_ui);

@@ -51,10 +51,6 @@ impl<Context: GobsContext> GobsGame for App<Context> {
         self.init(ctx).await;
     }
 
-    fn should_update(&mut self, _ctx: &mut Context) -> bool {
-        true
-    }
-
     fn close(&mut self, _ctx: &mut Context) {
         tracing::info!(target: logger::APP, "Closed");
     }
