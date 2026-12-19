@@ -5,6 +5,7 @@ use gobs_graphics::{Camera, Light};
 
 use crate::scene::Scene;
 
+#[derive(Default)]
 pub struct SceneBuilder {
     camera: Camera,
     camera_position: Vec3,
@@ -13,15 +14,6 @@ pub struct SceneBuilder {
 }
 
 impl SceneBuilder {
-    pub fn new() -> Self {
-        Self {
-            camera: Camera::default(),
-            camera_position: Vec3::default(),
-            light: Light::default(),
-            light_position: Vec3::default(),
-        }
-    }
-
     pub fn with_perspective_camera(
         mut self,
         extent: ImageExtent2D,

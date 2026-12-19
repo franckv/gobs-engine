@@ -126,7 +126,7 @@ impl GobsContext for GameContext {
     }
 
     fn new_scene(&self) -> SceneBuilder {
-        SceneBuilder::new()
+        SceneBuilder::default()
     }
 
     fn new_model<'a>(&'a mut self, name: &'a str) -> RenderModelBuilder<'a> {
