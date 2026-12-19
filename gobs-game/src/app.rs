@@ -1,7 +1,7 @@
 use pollster::FutureExt;
 use winit::{
     application::ApplicationHandler,
-    dpi::{LogicalSize, PhysicalPosition, PhysicalSize},
+    dpi::{LogicalSize, PhysicalPosition},
     event::{DeviceEvent, ElementState, KeyEvent, MouseScrollDelta, WindowEvent},
     event_loop::EventLoop,
     keyboard::{self, NamedKey},
@@ -74,8 +74,8 @@ where
                 self.close_requested = true;
             }
 
-            WindowEvent::Resized(physical_size) => {
-                self.process_resize(physical_size);
+            WindowEvent::Resized(_) => {
+                self.process_resize();
             }
             WindowEvent::RedrawRequested => {
                 let delta = self.timer.delta();
@@ -85,7 +85,7 @@ where
                 }
 
                 self.process_simulation(delta);
-                self.process_render(delta).unwrap();
+                self.process_render(delta);
             }
             _ => self.process_inputs(event),
         }
@@ -256,13 +256,7 @@ where
         event_loop.run_app(self).unwrap();
     }
 
-    fn process_resize(&mut self, physical_size: PhysicalSize<u32>) {
-        tracing::trace!(target: logger::EVENTS,
-            "Resize to : {}/{}",
-            physical_size.width,
-            physical_size.height
-        );
-
+    fn process_resize(&mut self) {
         if let Some(runnable) = &mut self.runnable
             && let Some(context) = &mut self.context
             && let Some(renderer) = &mut self.renderer
@@ -270,6 +264,10 @@ where
             renderer.resize();
             let extent = renderer.extent();
             let (width, height) = extent.into();
+
+            tracing::trace!(target: logger::EVENTS,
+                "Resize to : {}/{}", width, height);
+
             context.ui_mut().resize(width, height);
             context.set_extent(extent);
             runnable.resize(context);
@@ -356,7 +354,16 @@ where
         }
     }
 
-    fn process_render(&mut self, delta: f32) -> Result<(), RenderError> {
+    fn process_render(&mut self, delta: f32) {
+        // Resize on un-minimize
+        if let Some(renderer) = &self.renderer
+            && !renderer.gfx.is_minimized()
+            && self.is_minimized
+        {
+            self.is_minimized = false;
+            self.process_resize();
+        }
+
         if let Some(runnable) = &mut self.runnable
             && let Some(context) = &mut self.context
             && let Some(renderer) = &mut self.renderer
@@ -367,16 +374,6 @@ where
             context.set_frame_number(renderer.frame_number());
 
             if !renderer.gfx.is_minimized() {
-                // Resize on un-minimize
-                if self.is_minimized {
-                    self.is_minimized = false;
-                    renderer.resize();
-                    let extent = renderer.extent();
-                    let (width, height) = extent.into();
-                    context.ui_mut().resize(width, height);
-                    context.set_extent(extent);
-                }
-
                 Self::update_frame(renderer, resource_manager.clone(), delta);
 
                 match runnable.render(context, renderer.gfx.as_mut()) {
@@ -388,11 +385,14 @@ where
                             .draw_bounds(config.get_bool(RenderConfig::DrawBounds))
                             .draw_wire(config.get_bool(RenderConfig::DrawWire));
 
-                        builder.add_renderable(context.ui(), RenderType::Ui)?;
+                        if let Err(msg) = builder.add_renderable(context.ui(), RenderType::Ui) {
+                            tracing::error!(target: logger::RENDER, "Cannot add ui to render: {}", msg)
+                        }
 
                         runnable.extract(context, &mut |r| {
-                            // TODO: handle panic
-                            builder.add_renderable(r, RenderType::Scene).unwrap();
+                            if let Err(msg) = builder.add_renderable(r, RenderType::Scene) {
+                                tracing::error!(target: logger::RENDER, "Cannot add scene to render: {}", msg)
+                            }
                         });
 
                         match builder.build() {
@@ -414,8 +414,6 @@ where
                 self.is_minimized = true;
             }
         }
-
-        Ok(())
     }
 
     pub fn close(&mut self) {
