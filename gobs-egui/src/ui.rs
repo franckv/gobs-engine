@@ -1,21 +1,16 @@
 use std::sync::Arc;
 
-use egui::{
-    Event, FullOutput, Modifiers, MouseWheelSource, MouseWheelUnit, PointerButton, RawInput, Rect,
-    TouchPhase, epaint::Primitive,
-};
+use egui::{ClippedPrimitive, epaint::Primitive};
 use tracing::Level;
 
-use gobs_core::{GobsConfig, ImageExtent2D, Input, Key, MouseButton, Transform, logger};
+use gobs_core::{GobsConfig, ImageExtent2D, Input, Transform, logger};
 use gobs_graphics::BoundingBox;
 use gobs_render::{
     GfxContext, Model, RenderBatch, RenderFlags, RenderMeshBuilder, RenderModelBuilder, Renderable,
 };
 use gobs_resource::{ResourceError, SharedResourceManager};
 
-use crate::texture::TextureManager;
-
-const PIXEL_PER_POINT: f32 = 1.;
+use crate::{UIContext, texture::TextureManager};
 
 #[repr(C)]
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
@@ -26,13 +21,9 @@ struct UIVertex {
 }
 
 pub struct UIRenderer {
-    ectx: egui::Context,
+    context: UIContext,
     resource_manager: SharedResourceManager,
-    width: f32,
-    height: f32,
     textures: TextureManager,
-    input: Vec<Input>,
-    mouse_position: (f32, f32),
     model: Option<Arc<Model>>,
 }
 
@@ -42,22 +33,14 @@ impl UIRenderer {
         config: GobsConfig,
         resource_manager: SharedResourceManager,
     ) -> Self {
-        let ectx = egui::Context::default();
-
-        let (width, height): (f32, f32) = extent.into();
-
-        ectx.set_pixels_per_point(PIXEL_PER_POINT);
+        let context = UIContext::new(extent);
 
         let textures = TextureManager::new(config, &mut resource_manager.lock());
 
         UIRenderer {
-            ectx,
+            context,
             resource_manager,
-            width,
-            height,
             textures,
-            input: Vec::new(),
-            mouse_position: (0., 0.),
             model: None,
         }
     }
@@ -67,179 +50,17 @@ impl UIRenderer {
     where
         F: FnMut(&mut egui::Ui),
     {
-        let input = self.prepare_inputs(delta);
-        let mut output = self.ectx.run_ui(input, callback);
+        self.context.update(callback, delta);
 
-        self.textures
-            .update(&mut output, &mut self.resource_manager.lock());
-
-        self.load_model(output);
-    }
-
-    fn get_key(key: Key) -> egui::Key {
-        match key {
-            Key::N0 => egui::Key::Num0,
-            Key::N1 => egui::Key::Num1,
-            Key::N2 => egui::Key::Num2,
-            Key::N3 => egui::Key::Num3,
-            Key::N4 => egui::Key::Num4,
-            Key::N5 => egui::Key::Num5,
-            Key::N6 => egui::Key::Num6,
-            Key::N7 => egui::Key::Num7,
-            Key::N8 => egui::Key::Num8,
-            Key::N9 => egui::Key::Num9,
-            Key::Minus => egui::Key::Minus,
-            Key::Plus => egui::Key::Plus,
-            Key::Equals => egui::Key::Equals,
-            Key::A => egui::Key::A,
-            Key::B => egui::Key::B,
-            Key::C => egui::Key::C,
-            Key::D => egui::Key::D,
-            Key::E => egui::Key::E,
-            Key::F => egui::Key::F,
-            Key::G => egui::Key::G,
-            Key::H => egui::Key::H,
-            Key::I => egui::Key::I,
-            Key::J => egui::Key::J,
-            Key::K => egui::Key::K,
-            Key::L => egui::Key::L,
-            Key::M => egui::Key::M,
-            Key::N => egui::Key::N,
-            Key::O => egui::Key::O,
-            Key::P => egui::Key::P,
-            Key::Q => egui::Key::Q,
-            Key::R => egui::Key::R,
-            Key::S => egui::Key::S,
-            Key::T => egui::Key::T,
-            Key::U => egui::Key::U,
-            Key::V => egui::Key::V,
-            Key::W => egui::Key::W,
-            Key::X => egui::Key::X,
-            Key::Y => egui::Key::Y,
-            Key::Z => egui::Key::Z,
-            Key::Backspace => egui::Key::Backspace,
-            Key::Return => egui::Key::Enter,
-            Key::Space => egui::Key::Space,
-            Key::Tab => egui::Key::Tab,
-            Key::Left => egui::Key::ArrowLeft,
-            Key::Right => egui::Key::ArrowRight,
-            Key::Up => egui::Key::ArrowUp,
-            Key::Down => egui::Key::ArrowDown,
-            Key::PageUp => egui::Key::PageUp,
-            Key::PageDown => egui::Key::PageDown,
-            Key::LShift => egui::Key::ShiftLeft,
-            _ => egui::Key::Escape,
+        if let Some(ui_frame) = self.context.frame() {
+            self.textures
+                .update(ui_frame.textures_delta, &mut self.resource_manager.lock());
+            self.load_model(&ui_frame.primitives);
         }
     }
 
-    #[tracing::instrument(target = "profile", skip_all, level = "trace")]
-    fn prepare_inputs(&mut self, delta: f32) -> RawInput {
-        let mut input = RawInput {
-            screen_rect: Some(Rect::from_min_size(
-                Default::default(),
-                [self.width, self.height].into(),
-            )),
-            predicted_dt: delta,
-            ..Default::default()
-        };
-
-        self.input.drain(..).for_each(|e| match e {
-            Input::KeyPressed(key) => {
-                input.events.push(Event::Key {
-                    key: Self::get_key(key),
-                    pressed: true,
-                    repeat: false,
-                    modifiers: Modifiers::NONE,
-                    physical_key: None,
-                });
-            }
-            Input::KeyReleased(key) => {
-                input.events.push(Event::Key {
-                    key: Self::get_key(key),
-                    pressed: false,
-                    repeat: false,
-                    modifiers: Modifiers::NONE,
-                    physical_key: None,
-                });
-            }
-            Input::Char(c) => {
-                input.events.push(Event::Text(c.to_string()));
-            }
-            Input::MousePressed(button) => match button {
-                MouseButton::Left => {
-                    input.events.push(Event::PointerButton {
-                        pos: self.mouse_position.into(),
-                        button: PointerButton::Primary,
-                        pressed: true,
-                        modifiers: Modifiers::NONE,
-                    });
-                }
-                MouseButton::Right => {
-                    input.events.push(Event::PointerButton {
-                        pos: self.mouse_position.into(),
-                        button: PointerButton::Secondary,
-                        pressed: true,
-                        modifiers: Modifiers::NONE,
-                    });
-                }
-                MouseButton::Middle => {
-                    input.events.push(Event::PointerButton {
-                        pos: self.mouse_position.into(),
-                        button: PointerButton::Middle,
-                        pressed: true,
-                        modifiers: Modifiers::NONE,
-                    });
-                }
-                _ => {}
-            },
-            Input::MouseReleased(button) => match button {
-                MouseButton::Left => {
-                    input.events.push(Event::PointerButton {
-                        pos: self.mouse_position.into(),
-                        button: PointerButton::Primary,
-                        pressed: false,
-                        modifiers: Modifiers::NONE,
-                    });
-                }
-                MouseButton::Right => {
-                    input.events.push(Event::PointerButton {
-                        pos: self.mouse_position.into(),
-                        button: PointerButton::Secondary,
-                        pressed: false,
-                        modifiers: Modifiers::NONE,
-                    });
-                }
-                MouseButton::Middle => {
-                    input.events.push(Event::PointerButton {
-                        pos: self.mouse_position.into(),
-                        button: PointerButton::Middle,
-                        pressed: false,
-                        modifiers: Modifiers::NONE,
-                    });
-                }
-                _ => {}
-            },
-            Input::MouseWheel(delta) => input.events.push(Event::MouseWheel {
-                unit: MouseWheelUnit::Point,
-                delta: (0., delta).into(),
-                phase: TouchPhase::Move,
-                modifiers: Modifiers::NONE,
-                source: MouseWheelSource::Unknown,
-            }),
-            Input::CursorMoved(x, y) => {
-                self.mouse_position = (x as f32, y as f32);
-                input
-                    .events
-                    .push(Event::PointerMoved(self.mouse_position.into()));
-            }
-            _ => (),
-        });
-
-        input
-    }
-
     pub fn input(&mut self, input: Input) {
-        self.input.push(input);
+        self.context.input(input);
     }
 
     #[tracing::instrument(target = "profile", skip_all, level = "trace")]
@@ -254,16 +75,10 @@ impl UIRenderer {
     }
 
     #[tracing::instrument(target = "profile", skip_all, level = "trace")]
-    fn load_model(&mut self, output: FullOutput) {
+    fn load_model(&mut self, primitives: &[ClippedPrimitive]) {
         tracing::debug!(target: logger::UI, "Loading model");
 
         self.drop_model();
-
-        let span = tracing::span!(target: logger::PROFILE, Level::TRACE, "Tesselate").entered();
-
-        let primitives = self.ectx.tessellate(output.shapes, PIXEL_PER_POINT);
-
-        span.exit();
 
         tracing::debug!(target: logger::UI, "Load {} primitives", primitives.len());
 
@@ -275,7 +90,7 @@ impl UIRenderer {
 
         let mut meshes = Vec::new();
 
-        for primitive in &primitives {
+        for primitive in primitives {
             let span =
                 tracing::span!(target: logger::PROFILE, Level::TRACE, "Primitive", "{}", layer)
                     .entered();
@@ -298,8 +113,8 @@ impl UIRenderer {
                 for vertex in &m.vertices {
                     vertices.push(UIVertex {
                         position: [
-                            vertex.pos.x.min(self.width),
-                            (self.height - vertex.pos.y).min(self.height),
+                            vertex.pos.x.min(self.context.width),
+                            (self.context.height - vertex.pos.y).min(self.context.height),
                             0.,
                         ],
                         color: [
@@ -341,8 +156,8 @@ impl UIRenderer {
     }
 
     pub fn resize(&mut self, width: u32, height: u32) {
-        self.width = width as f32;
-        self.height = height as f32;
+        self.context.width = width as f32;
+        self.context.height = height as f32;
     }
 }
 
@@ -372,7 +187,10 @@ impl Renderable for UIRenderer {
                 render_flags,
             )?;
 
-            batch.add_extent_data(ImageExtent2D::new(self.width as u32, self.height as u32));
+            batch.add_extent_data(ImageExtent2D::new(
+                self.context.width as u32,
+                self.context.height as u32,
+            ));
         }
 
         Ok(())

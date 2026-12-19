@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use egui::{ColorImage, FullOutput, TextureId, epaint::ImageDelta};
+use egui::{ColorImage, TextureId, TexturesDelta, epaint::ImageDelta};
 
 use gobs_core::{GobsConfig, ImageExtent2D, ImageFormat, logger};
 use gobs_render::{
@@ -35,8 +35,12 @@ impl TextureManager {
     }
 
     #[tracing::instrument(target = "profile", skip_all, level = "trace")]
-    pub fn update(&mut self, output: &mut FullOutput, resource_manager: &mut ResourceManager) {
-        for (id, imgs) in output.textures_delta.set.drain() {
+    pub fn update(
+        &mut self,
+        mut textures_delta: TexturesDelta,
+        resource_manager: &mut ResourceManager,
+    ) {
+        for (id, imgs) in textures_delta.set.drain() {
             for img in imgs {
                 tracing::debug!(target: logger::UI, "Updating font {:?}", id);
                 if img.pos.is_some() {
@@ -49,7 +53,7 @@ impl TextureManager {
             }
         }
 
-        for id in output.textures_delta.free.drain() {
+        for id in textures_delta.free.drain() {
             self.remove_font(id, resource_manager);
         }
     }
