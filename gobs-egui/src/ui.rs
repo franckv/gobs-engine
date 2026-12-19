@@ -3,14 +3,14 @@ use std::sync::Arc;
 use egui::{ClippedPrimitive, epaint::Primitive};
 use tracing::Level;
 
-use gobs_core::{GobsConfig, ImageExtent2D, Input, Transform, logger};
+use gobs_core::{GobsConfig, ImageExtent2D, Transform, logger};
 use gobs_graphics::BoundingBox;
 use gobs_render::{
     GfxContext, Model, RenderBatch, RenderFlags, RenderMeshBuilder, RenderModelBuilder, Renderable,
 };
 use gobs_resource::{ResourceError, SharedResourceManager};
 
-use crate::{UIContext, texture::TextureManager};
+use crate::{context::UIFrame, texture::TextureManager};
 
 #[repr(C)]
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
@@ -21,7 +21,8 @@ struct UIVertex {
 }
 
 pub struct UIRenderer {
-    context: UIContext,
+    width: f32,
+    height: f32,
     resource_manager: SharedResourceManager,
     textures: TextureManager,
     model: Option<Arc<Model>>,
@@ -33,12 +34,13 @@ impl UIRenderer {
         config: GobsConfig,
         resource_manager: SharedResourceManager,
     ) -> Self {
-        let context = UIContext::new(extent);
+        let (width, height): (f32, f32) = extent.into();
 
         let textures = TextureManager::new(config, &mut resource_manager.lock());
 
         UIRenderer {
-            context,
+            width,
+            height,
             resource_manager,
             textures,
             model: None,
@@ -46,21 +48,10 @@ impl UIRenderer {
     }
 
     #[tracing::instrument(target = "profile", skip_all, level = "trace")]
-    pub fn draw_ui<F>(&mut self, delta: f32, callback: F)
-    where
-        F: FnMut(&mut egui::Ui),
-    {
-        self.context.update(callback, delta);
-
-        if let Some(ui_frame) = self.context.frame() {
-            self.textures
-                .update(ui_frame.textures_delta, &mut self.resource_manager.lock());
-            self.load_model(&ui_frame.primitives);
-        }
-    }
-
-    pub fn input(&mut self, input: Input) {
-        self.context.input(input);
+    pub fn update(&mut self, frame: UIFrame) {
+        self.textures
+            .update(frame.textures_delta, &mut self.resource_manager.lock());
+        self.load_model(&frame.primitives);
     }
 
     #[tracing::instrument(target = "profile", skip_all, level = "trace")]
@@ -113,8 +104,8 @@ impl UIRenderer {
                 for vertex in &m.vertices {
                     vertices.push(UIVertex {
                         position: [
-                            vertex.pos.x.min(self.context.width),
-                            (self.context.height - vertex.pos.y).min(self.context.height),
+                            vertex.pos.x.min(self.width),
+                            (self.height - vertex.pos.y).min(self.height),
                             0.,
                         ],
                         color: [
@@ -156,8 +147,8 @@ impl UIRenderer {
     }
 
     pub fn resize(&mut self, width: u32, height: u32) {
-        self.context.width = width as f32;
-        self.context.height = height as f32;
+        self.width = width as f32;
+        self.height = height as f32;
     }
 }
 
@@ -187,10 +178,7 @@ impl Renderable for UIRenderer {
                 render_flags,
             )?;
 
-            batch.add_extent_data(ImageExtent2D::new(
-                self.context.width as u32,
-                self.context.height as u32,
-            ));
+            batch.add_extent_data(ImageExtent2D::new(self.width as u32, self.height as u32));
         }
 
         Ok(())

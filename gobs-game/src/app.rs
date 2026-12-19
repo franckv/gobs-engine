@@ -10,7 +10,7 @@ use winit::{
 
 use gobs_assets::config::GltfConfig;
 use gobs_core::{ConfigReader, ConfigWriter as _, GobsConfig, Input, logger, utils::timer::Timer};
-use gobs_egui::UIRenderer;
+use gobs_egui::{UIContext, UIRenderer};
 use gobs_render::{
     GfxContext, Material, MaterialInstance, MaterialInstanceLoader, MaterialLoader, Mesh,
     MeshLoader, Pipeline, PipelineLoader, RenderBuilder, RenderConfig, RenderError,
@@ -30,6 +30,7 @@ where
     pub timer: Timer,
     resource_manager: Option<SharedResourceManager>,
     renderer: Option<Renderer>,
+    ui: Option<UIRenderer>,
     config: GobsConfig,
 
     close_requested: bool,
@@ -133,6 +134,7 @@ where
             timer: Timer::new(),
             resource_manager: None,
             renderer: None,
+            ui: None,
             config: Self::default_config(),
 
             close_requested: false,
@@ -161,11 +163,13 @@ where
             resource_manager.clone(),
         );
 
+        let ui_context = UIContext::new(gfx.get_extent());
+
         let mut context = R::Context::new(
             &self.title,
             self.config.clone(),
             resource_manager.clone(),
-            ui,
+            ui_context,
         );
         context.set_extent(gfx.get_extent());
 
@@ -180,6 +184,7 @@ where
         self.runnable = Some(runnable);
         self.resource_manager = Some(resource_manager);
         self.renderer = Some(renderer);
+        self.ui = Some(ui);
     }
 
     pub fn with_config<F>(mut self, mut f: F) -> Self
@@ -260,6 +265,7 @@ where
         if let Some(runnable) = &mut self.runnable
             && let Some(context) = &mut self.context
             && let Some(renderer) = &mut self.renderer
+            && let Some(ui) = &mut self.ui
         {
             renderer.resize();
             let extent = renderer.extent();
@@ -268,6 +274,7 @@ where
             tracing::trace!(target: logger::EVENTS,
                 "Resize to : {}/{}", width, height);
 
+            ui.resize(width, height);
             context.ui_mut().resize(width, height);
             context.set_extent(extent);
             runnable.resize(context);
@@ -367,6 +374,7 @@ where
         if let Some(runnable) = &mut self.runnable
             && let Some(context) = &mut self.context
             && let Some(renderer) = &mut self.renderer
+            && let Some(ui) = &mut self.ui
             && let Some(resource_manager) = &mut self.resource_manager
         {
             tracing::trace!(target: logger::EVENTS, "[Redraw] FPS: {}", renderer.fps());
@@ -375,6 +383,10 @@ where
 
             if !renderer.gfx.is_minimized() {
                 Self::update_frame(renderer, resource_manager.clone(), delta);
+
+                if let Some(ui_frame) = context.ui_mut().take_frame() {
+                    ui.update(ui_frame);
+                }
 
                 match runnable.render(context, renderer.gfx.as_mut()) {
                     Ok(RenderMode::Bypass) => (),
@@ -385,7 +397,7 @@ where
                             .draw_bounds(config.get_bool(RenderConfig::DrawBounds))
                             .draw_wire(config.get_bool(RenderConfig::DrawWire));
 
-                        if let Err(msg) = builder.add_renderable(context.ui(), RenderType::Ui) {
+                        if let Err(msg) = builder.add_renderable(ui, RenderType::Ui) {
                             tracing::error!(target: logger::RENDER, "Cannot add ui to render: {}", msg)
                         }
 

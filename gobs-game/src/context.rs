@@ -2,7 +2,7 @@ use std::{fmt::Debug, sync::Arc};
 
 use gobs_assets::gltf_load;
 use gobs_core::{GobsConfig, ImageExtent2D, logger};
-use gobs_egui::UIRenderer;
+use gobs_egui::UIContext;
 use gobs_render::{
     MaterialInstance, MaterialsConfig, Mesh, RenderMaterialBuilder, RenderMeshBuilder,
     RenderModelBuilder, RenderTextureBuilder, Texture,
@@ -21,12 +21,12 @@ pub trait GobsContext {
         name: &str,
         config: GobsConfig,
         resource_manager: SharedResourceManager,
-        ui: UIRenderer,
+        ui: UIContext,
     ) -> Self;
 
     fn config(&self) -> GobsConfig;
-    fn ui(&self) -> &UIRenderer;
-    fn ui_mut(&mut self) -> &mut UIRenderer;
+    fn ui(&self) -> &UIContext;
+    fn ui_mut(&mut self) -> &mut UIContext;
     fn info(&self) -> Arc<AppInfo>;
     fn resource_manager(&self) -> SharedResourceManager;
 
@@ -54,7 +54,7 @@ pub trait GobsContext {
 pub struct GameContext {
     app_info: Arc<AppInfo>,
     config: GobsConfig,
-    ui: UIRenderer,
+    ui: UIContext,
     extent: ImageExtent2D,
     frame_number: usize,
     tick: usize,
@@ -66,7 +66,7 @@ impl GobsContext for GameContext {
         name: &str,
         config: GobsConfig,
         resource_manager: SharedResourceManager,
-        ui: UIRenderer,
+        ui: UIContext,
     ) -> Self {
         Self {
             app_info: Arc::new(AppInfo {
@@ -85,11 +85,11 @@ impl GobsContext for GameContext {
         self.config.clone()
     }
 
-    fn ui(&self) -> &UIRenderer {
+    fn ui(&self) -> &UIContext {
         &self.ui
     }
 
-    fn ui_mut(&mut self) -> &mut UIRenderer {
+    fn ui_mut(&mut self) -> &mut UIContext {
         &mut self.ui
     }
 

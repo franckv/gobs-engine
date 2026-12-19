@@ -7,7 +7,7 @@ use gobs_core::{ImageExtent2D, Input, Key, MouseButton};
 
 const PIXEL_PER_POINT: f32 = 1.;
 
-pub(crate) struct UIFrame {
+pub struct UIFrame {
     pub(crate) primitives: Vec<ClippedPrimitive>,
     pub(crate) textures_delta: TexturesDelta,
 }
@@ -38,8 +38,13 @@ impl UIContext {
         }
     }
 
-    pub(crate) fn frame(&mut self) -> Option<UIFrame> {
+    pub fn take_frame(&mut self) -> Option<UIFrame> {
         self.frame.take()
+    }
+
+    pub fn resize(&mut self, width: u32, height: u32) {
+        self.width = width as f32;
+        self.height = height as f32;
     }
 
     fn get_key(key: Key) -> egui::Key {
@@ -193,7 +198,7 @@ impl UIContext {
     }
 
     #[tracing::instrument(target = "profile", skip_all, level = "trace")]
-    pub(crate) fn update<F>(&mut self, callback: F, delta: f32)
+    pub fn update<F>(&mut self, delta: f32, callback: F)
     where
         F: FnMut(&mut egui::Ui),
     {

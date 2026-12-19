@@ -56,7 +56,7 @@ where
         let info = ctx.info().clone();
         let resource_manager = ctx.resource_manager();
 
-        ctx.ui_mut().draw_ui(delta, |ui| {
+        ctx.ui_mut().update(delta, |ui| {
             if visible {
                 self.draw_ui(ui, info.clone(), resource_manager.clone(), scene);
             }

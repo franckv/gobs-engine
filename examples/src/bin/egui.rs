@@ -24,7 +24,7 @@ impl<Context: GobsContext> GobsGame for App<Context> {
     fn update(&mut self, ctx: &mut Context, delta: f32) {
         // ctx.draw_ui(delta, |ectx, _, _, _| self.demo.show(ectx, &mut true));
         ctx.ui_mut()
-            .draw_ui(delta, |ectx| self.demo.show(ectx, &mut true));
+            .update(delta, |ectx| self.demo.show(ectx, &mut true));
     }
 
     fn extract(&mut self, _ctx: &mut Self::Context, _draw: &mut dyn FnMut(&dyn Renderable)) {}
