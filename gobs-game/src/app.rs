@@ -460,10 +460,10 @@ pub trait GobsGame: Sized {
     }
     async fn start(&mut self, ctx: &mut Self::Context);
     fn update(&mut self, ctx: &mut Self::Context, delta: f32);
-    fn extract(&mut self, _ctx: &mut Self::Context, _draw: &mut dyn FnMut(&dyn Renderable)) {}
+    fn extract(&self, _ctx: &mut Self::Context, _draw: &mut dyn FnMut(&dyn Renderable)) {}
     fn render(
         &mut self,
-        _ctx: &mut Self::Context,
+        _ctx: &Self::Context,
         _gfx: &mut GfxContext,
     ) -> Result<RenderMode, RenderError> {
         Ok(RenderMode::Engine)

@@ -42,11 +42,7 @@ impl<Context: GobsContext> GobsGame for App<Context> {
 
     fn update(&mut self, _ctx: &mut Context, _delta: f32) {}
 
-    fn render(
-        &mut self,
-        ctx: &mut Context,
-        gfx: &mut GfxContext,
-    ) -> Result<RenderMode, RenderError> {
+    fn render(&mut self, ctx: &Context, gfx: &mut GfxContext) -> Result<RenderMode, RenderError> {
         let frame_id = gfx.frame_id(ctx.frame_number());
 
         self.cmd.wait();

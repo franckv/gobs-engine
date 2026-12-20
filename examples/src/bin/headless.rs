@@ -36,7 +36,7 @@ impl<Context: GobsContext> GobsGame for App<Context> {
         self.scene.update(delta);
     }
 
-    fn extract(&mut self, _ctx: &mut Self::Context, draw: &mut dyn FnMut(&dyn Renderable)) {
+    fn extract(&self, _ctx: &mut Self::Context, draw: &mut dyn FnMut(&dyn Renderable)) {
         draw(&self.scene);
     }
 

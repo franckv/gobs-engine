@@ -72,7 +72,7 @@ impl<Context: GobsContext> GobsGame for App<Context> {
     }
 
     #[tracing::instrument(target = "profile", skip_all, level = "trace")]
-    fn extract(&mut self, _ctx: &mut Self::Context, draw: &mut dyn FnMut(&dyn Renderable)) {
+    fn extract(&self, _ctx: &mut Self::Context, draw: &mut dyn FnMut(&dyn Renderable)) {
         draw(&self.scene);
     }
 

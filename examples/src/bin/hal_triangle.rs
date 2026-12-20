@@ -46,11 +46,7 @@ impl<Context: GobsContext> GobsGame for App<Context> {
 
     fn resize(&mut self, _ctx: &mut Context) {}
 
-    fn render(
-        &mut self,
-        ctx: &mut Context,
-        gfx: &mut GfxContext,
-    ) -> Result<RenderMode, RenderError> {
+    fn render(&mut self, ctx: &Context, gfx: &mut GfxContext) -> Result<RenderMode, RenderError> {
         let frame_id = gfx.frame_id(ctx.frame_number());
 
         self.cmd.wait();
