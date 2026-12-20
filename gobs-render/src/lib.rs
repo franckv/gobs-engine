@@ -9,6 +9,7 @@ mod render_object;
 mod renderable;
 mod renderer;
 mod resources;
+mod snapshot;
 
 #[cfg(test)]
 mod tests;
@@ -34,5 +35,5 @@ pub use config::RenderConfig;
 pub use model::{Model, ModelId};
 pub use renderable::Renderable;
 pub use renderer::Renderer;
-
 pub use resources::{Mesh, MeshData, MeshLoader, MeshProperties};
+pub use snapshot::{Snapshot, SnapshotItem};

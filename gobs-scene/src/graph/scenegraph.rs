@@ -5,7 +5,6 @@ use smallvec::SmallVec;
 
 use gobs_core::Transform;
 use gobs_render::ModelId;
-use gobs_resource::ResourceError;
 
 use crate::{
     components::{BoundingComponent, NodeId, NodeValue},
@@ -202,29 +201,25 @@ impl SceneGraph {
     }
 
     #[tracing::instrument(target = "profile", skip_all, level = "trace")]
-    pub fn visit<F>(&self, root: NodeId, f: &mut F) -> Result<(), ResourceError>
+    pub fn visit<F>(&self, root: NodeId, f: &mut F)
     where
-        F: FnMut(&Node) -> Result<(), ResourceError>,
+        F: FnMut(&Node),
     {
-        self.visit_local(root, f)?;
-
-        Ok(())
+        self.visit_local(root, f);
     }
 
-    fn visit_local<F>(&self, root: NodeId, f: &mut F) -> Result<(), ResourceError>
+    fn visit_local<F>(&self, root: NodeId, f: &mut F)
     where
-        F: FnMut(&Node) -> Result<(), ResourceError>,
+        F: FnMut(&Node),
     {
         if let Some(node) = self.get(root)
             && node.base.enabled
         {
             for &child in &node.base.children {
-                self.visit_local(child, f)?;
+                self.visit_local(child, f);
             }
-            f(node)?;
+            f(node);
         }
-
-        Ok(())
     }
 
     pub fn visit_update<F>(&mut self, key: NodeId, f: &mut F)
@@ -240,9 +235,9 @@ impl SceneGraph {
         self.update(key, f);
     }
 
-    pub fn visit_sorted<F>(&self, root: NodeId, f: &mut F) -> Result<(), ResourceError>
+    pub fn visit_sorted<F>(&self, root: NodeId, f: &mut F)
     where
-        F: FnMut(&Transform, &NodeValue) -> Result<(), ResourceError>,
+        F: FnMut(&Transform, &NodeValue),
     {
         let mut map: HashMap<ModelId, Vec<(Transform, NodeValue)>> = HashMap::new();
 
@@ -259,16 +254,13 @@ impl SceneGraph {
                     }
                 }
             }
-            Ok(())
-        })?;
+        });
 
         for model_id in map.keys() {
             for (transform, node) in map.get(model_id).unwrap() {
-                f(transform, node)?;
+                f(transform, node);
             }
         }
-
-        Ok(())
     }
 }
 

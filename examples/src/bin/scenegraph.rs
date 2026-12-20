@@ -4,7 +4,7 @@ use gobs::{
     core::{Color, Input, Key, Transform, logger},
     game::{AppError, Application, GameContext, GobsContext, GobsGame},
     graphics::Shapes,
-    render::Renderable,
+    render::Snapshot,
     scene::{
         components::{NodeId, NodeValue},
         graph::scenegraph::SceneGraph,
@@ -73,8 +73,8 @@ impl<Context: GobsContext> GobsGame for App<Context> {
         self.scene.update(delta);
     }
 
-    fn extract(&self, _ctx: &Self::Context, draw: &mut dyn FnMut(&dyn Renderable)) {
-        draw(&self.scene);
+    fn extract(&self, _ctx: &Self::Context, snapshot: &mut Snapshot) {
+        self.scene.extract(snapshot);
     }
 
     fn input(&mut self, ctx: &mut Context, input: Input) {

@@ -4,7 +4,7 @@ use gobs::{
     core::{Color, ConfigWriter as _, Input, Transform, logger},
     game::{AppError, Application, GameContext, GobsContext, GobsGame},
     graphics::Shapes,
-    render::{RenderConfig, Renderable},
+    render::{RenderConfig, Snapshot},
     scene::{components::NodeValue, scene::Scene},
 };
 
@@ -76,8 +76,8 @@ impl<Context: GobsContext> GobsGame for App<Context> {
             .draw(ctx, &mut self.scene, delta, self.input.draw_ui);
     }
 
-    fn extract(&self, _ctx: &Self::Context, draw: &mut dyn FnMut(&dyn Renderable)) {
-        draw(&self.scene);
+    fn extract(&self, _ctx: &Self::Context, snapshot: &mut Snapshot) {
+        self.scene.extract(snapshot);
     }
 
     fn input(&mut self, ctx: &mut Context, input: Input) {

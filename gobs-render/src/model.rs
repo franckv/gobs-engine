@@ -4,13 +4,11 @@ use std::sync::Arc;
 use serde::Serialize;
 use uuid::Uuid;
 
-use gobs_core::{Transform, logger};
+use gobs_core::logger;
 use gobs_graphics::{Bounded, BoundingBox};
-use gobs_render_hal::GfxContext;
-use gobs_render_material::RenderFlags;
-use gobs_resource::{ResourceError, ResourceHandle, SharedResourceManager};
+use gobs_resource::ResourceHandle;
 
-use crate::{MaterialInstance, Mesh, Renderable, batch::RenderBatch};
+use crate::{MaterialInstance, Mesh};
 
 pub type ModelId = Uuid;
 
@@ -33,33 +31,6 @@ impl Model {
 
     pub fn dump(&self) -> String {
         serde_json::to_string(&self).unwrap()
-    }
-}
-
-impl Renderable for Arc<Model> {
-    fn draw(
-        &self,
-        ctx: &mut GfxContext,
-        resource_manager: SharedResourceManager,
-        batch: &mut RenderBatch,
-        transform: Option<Transform>,
-        bounding_box: Option<BoundingBox>,
-        render_flags: RenderFlags,
-    ) -> Result<(), ResourceError> {
-        if let Some(transform) = transform {
-            batch.add_model(
-                ctx,
-                &mut resource_manager.lock(),
-                self.clone(),
-                transform,
-                bounding_box,
-                render_flags,
-            )?;
-        } else {
-            tracing::warn!("No transform");
-        }
-
-        Ok(())
     }
 }
 

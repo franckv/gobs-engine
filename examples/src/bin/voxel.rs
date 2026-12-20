@@ -3,9 +3,9 @@ use std::{collections::HashMap, marker::PhantomData, sync::Arc};
 use gobs::{
     core::{Color, Input, Key, Transform, logger},
     game::{AppError, Application, GameContext, GobsContext, GobsGame},
-    graphics::{BoundingBox, Camera, Light, Shapes},
-    render::{GfxContext, MaterialInstance, Model, RenderBatch, RenderFlags, Renderable},
-    resource::{ResourceError, ResourceHandle, SharedResourceManager},
+    graphics::{Camera, Light, Shapes},
+    render::{MaterialInstance, Model, RenderFlags, Snapshot},
+    resource::ResourceHandle,
     scene::voxel::{chunk::Chunks, map::VoxelFace, ray::RayCast as _},
 };
 
@@ -87,19 +87,8 @@ impl<Context: GobsContext> World<Context> {
             .with_material(material)
             .build()
     }
-}
 
-// TODO: move to engine
-impl<Context: GobsContext> Renderable for World<Context> {
-    fn draw(
-        &self,
-        ctx: &mut GfxContext,
-        resource_manager: SharedResourceManager,
-        batch: &mut RenderBatch,
-        _transform: Option<Transform>,
-        _bounding_box: Option<BoundingBox>,
-        render_flags: RenderFlags,
-    ) -> Result<(), ResourceError> {
+    fn extract(&self, snapshot: &mut Snapshot) {
         for (pos, mesh) in &self.meshes {
             let chunk_size = self.voxels.chunk_size() as f32;
 
@@ -109,14 +98,12 @@ impl<Context: GobsContext> Renderable for World<Context> {
                 pos[2] as f32 * chunk_size,
             ];
 
-            batch.add_model(
-                ctx,
-                &mut resource_manager.lock(),
+            snapshot.add_model(
                 mesh.clone(),
                 Transform::from_translation(offset.into()),
                 Some(mesh.bounding_box),
-                render_flags,
-            )?;
+                RenderFlags::empty(),
+            );
         }
 
         let origin = self.camera_transform.translation();
@@ -127,26 +114,18 @@ impl<Context: GobsContext> Renderable for World<Context> {
                 [hit.pos[0] as f32, hit.pos[1] as f32, hit.pos[2] as f32].into(),
             );
 
-            batch.add_model(
-                ctx,
-                &mut resource_manager.lock(),
+            snapshot.add_model(
                 self.selection.clone(),
                 transform,
                 None,
-                render_flags,
-            )?;
+                RenderFlags::empty(),
+            );
         }
 
         let light_transform = Transform::from_translation(-self.camera.dir());
 
-        batch.add_camera_data(
-            &self.camera,
-            self.camera_transform,
-            &self.light,
-            light_transform,
-        );
-
-        Ok(())
+        snapshot.add_light(self.light.clone(), light_transform);
+        snapshot.set_camera(self.camera.clone(), self.camera_transform);
     }
 }
 
@@ -225,8 +204,8 @@ impl<Context: GobsContext> GobsGame for App<Context> {
         }
     }
 
-    fn extract(&self, _ctx: &Self::Context, draw: &mut dyn FnMut(&dyn Renderable)) {
-        draw(&self.world);
+    fn extract(&self, _ctx: &Self::Context, snapshot: &mut Snapshot) {
+        self.world.extract(snapshot);
     }
 
     fn input(&mut self, ctx: &mut Context, input: Input) {

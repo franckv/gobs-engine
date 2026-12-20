@@ -5,7 +5,7 @@ use gobs::{
     game::{AppError, Application, GameContext, GobsContext, GobsGame},
     glam::Quat,
     graphics::Shapes,
-    render::Renderable,
+    render::Snapshot,
     scene::{Scene, components::NodeValue},
 };
 
@@ -34,8 +34,8 @@ impl<Context: GobsContext> GobsGame for App<Context> {
         self.scene.update(delta);
     }
 
-    fn extract(&self, _ctx: &Self::Context, draw: &mut dyn FnMut(&dyn Renderable)) {
-        draw(&self.scene);
+    fn extract(&self, _ctx: &Self::Context, snapshot: &mut Snapshot) {
+        self.scene.extract(snapshot);
     }
 
     fn input(&mut self, _ctx: &mut Context, _input: Input) {}

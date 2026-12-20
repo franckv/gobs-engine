@@ -48,8 +48,6 @@ impl<'a> RenderBuilder<'a> {
                 self.renderer.gfx.as_mut(),
                 self.resource_manager.clone(),
                 &mut self.batch,
-                None,
-                None,
                 ty.into(),
             )
             .map_err(|_| RenderError::InvalidData)?;

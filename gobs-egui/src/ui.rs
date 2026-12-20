@@ -4,7 +4,6 @@ use egui::{ClippedPrimitive, epaint::Primitive};
 use tracing::Level;
 
 use gobs_core::{GobsConfig, ImageExtent2D, Transform, logger};
-use gobs_graphics::BoundingBox;
 use gobs_render::{
     GfxContext, Model, RenderBatch, RenderFlags, RenderMeshBuilder, RenderModelBuilder, Renderable,
 };
@@ -159,22 +158,15 @@ impl Renderable for UIRenderer {
         ctx: &mut GfxContext,
         resource_manager: SharedResourceManager,
         batch: &mut RenderBatch,
-        transform: Option<Transform>,
-        bounding_box: Option<BoundingBox>,
         render_flags: RenderFlags,
     ) -> Result<(), ResourceError> {
         if let Some(model) = self.model.clone() {
-            let transform = match transform {
-                Some(transform) => transform,
-                None => Transform::IDENTITY,
-            };
-
             batch.add_model(
                 ctx,
                 &mut resource_manager.lock(),
                 model,
-                transform,
-                bounding_box,
+                Transform::IDENTITY,
+                None,
                 render_flags,
             )?;
 

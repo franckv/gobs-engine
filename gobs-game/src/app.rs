@@ -14,7 +14,7 @@ use gobs_egui::{UIContext, UIRenderer};
 use gobs_render::{
     GfxContext, Material, MaterialInstance, MaterialInstanceLoader, MaterialLoader, Mesh,
     MeshLoader, Pipeline, PipelineLoader, RenderBuilder, RenderConfig, RenderError,
-    RenderHalConfig, RenderType, Renderable, Renderer, Texture, TextureLoader,
+    RenderHalConfig, RenderType, Renderer, Snapshot, Texture, TextureLoader,
 };
 use gobs_render_hal::create_hal;
 use gobs_resource::SharedResourceManager;
@@ -32,6 +32,7 @@ where
     renderer: Option<Renderer>,
     ui: Option<UIRenderer>,
     config: GobsConfig,
+    snapshot: Snapshot,
 
     close_requested: bool,
     is_minimized: bool,
@@ -136,6 +137,7 @@ where
             renderer: None,
             ui: None,
             config: Self::default_config(),
+            snapshot: Snapshot::default(),
 
             close_requested: false,
             is_minimized: false,
@@ -392,6 +394,7 @@ where
                     Ok(RenderMode::Bypass) => (),
                     Ok(RenderMode::Engine) => {
                         let config = context.config();
+                        self.snapshot.reset();
 
                         let mut builder = RenderBuilder::new(renderer, resource_manager.clone())
                             .draw_bounds(config.get_bool(RenderConfig::DrawBounds))
@@ -401,11 +404,12 @@ where
                             tracing::error!(target: logger::RENDER, "Cannot add ui to render: {}", msg)
                         }
 
-                        runnable.extract(context, &mut |r| {
-                            if let Err(msg) = builder.add_renderable(r, RenderType::Scene) {
-                                tracing::error!(target: logger::RENDER, "Cannot add scene to render: {}", msg)
-                            }
-                        });
+                        runnable.extract(context, &mut self.snapshot);
+
+                        if let Err(msg) = builder.add_renderable(&self.snapshot, RenderType::Scene)
+                        {
+                            tracing::error!(target: logger::RENDER, "Cannot add scene to render: {}", msg)
+                        }
 
                         match builder.build() {
                             Ok(_) => {}
@@ -460,7 +464,7 @@ pub trait GobsGame: Sized {
     }
     async fn start(&mut self, ctx: &mut Self::Context);
     fn update(&mut self, ctx: &mut Self::Context, delta: f32);
-    fn extract(&self, _ctx: &Self::Context, _draw: &mut dyn FnMut(&dyn Renderable)) {}
+    fn extract(&self, _ctx: &Self::Context, _snapshot: &mut Snapshot) {}
     fn render(
         &mut self,
         _ctx: &Self::Context,

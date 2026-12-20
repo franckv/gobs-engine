@@ -1,9 +1,8 @@
 use glam::Vec3;
 
 use gobs_core::Transform;
-use gobs_graphics::{BoundingBox, Camera, Light};
-use gobs_render::{GfxContext, RenderBatch, RenderFlags, Renderable};
-use gobs_resource::{ResourceError, SharedResourceManager};
+use gobs_graphics::{Camera, Light};
+use gobs_render::{RenderFlags, Snapshot};
 
 use crate::components::{NodeId, NodeValue};
 use crate::graph::scenegraph::SceneGraph;
@@ -102,34 +101,29 @@ impl Scene {
     pub fn select_node(&self, _x: f32, _y: f32) -> Option<NodeId> {
         None
     }
-}
 
-impl Renderable for Scene {
-    #[tracing::instrument(target = "profile", skip_all, level = "trace")]
-    fn draw(
-        &self,
-        ctx: &mut GfxContext,
-        resource_manager: SharedResourceManager,
-        batch: &mut RenderBatch,
-        transform: Option<Transform>,
-        bounding_box: Option<BoundingBox>,
-        render_flags: RenderFlags,
-    ) -> Result<(), ResourceError> {
+    pub fn extract(&self, snapshot: &mut Snapshot) {
+        let render_flags = RenderFlags::empty();
+
         self.graph.visit(self.graph.root, &mut |node| {
-            node.draw(
-                ctx,
-                resource_manager.clone(),
-                batch,
-                transform,
-                bounding_box,
-                render_flags,
-            )
-        })?;
+            if let NodeValue::Model(model) = node.value() {
+                let mut render_flags = render_flags;
+
+                if node.base.selected {
+                    render_flags |= RenderFlags::SELECTED;
+                }
+
+                let transform = *node.global_transform();
+                let bounding_box = node.bounding.bounding_box;
+
+                snapshot.add_model(model.clone(), transform, Some(bounding_box), render_flags);
+            }
+        });
 
         let (light_transform, light) = self.light();
-        let (camera_transform, camera) = self.camera();
-        batch.add_camera_data(camera, camera_transform, light, light_transform);
+        snapshot.add_light(light.clone(), light_transform);
 
-        Ok(())
+        let (camera_transform, camera) = self.camera();
+        snapshot.set_camera(camera.clone(), camera_transform);
     }
 }

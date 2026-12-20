@@ -3,7 +3,7 @@ use glam::{Quat, Vec3};
 use gobs::{
     core::{Color, Input, logger},
     game::{AppError, Application, GameContext, GobsContext, GobsGame},
-    render::Renderable,
+    render::Snapshot,
     scene::scene::Scene,
 };
 
@@ -65,8 +65,8 @@ impl<Context: GobsContext> GobsGame for App<Context> {
         self.scene.update(delta);
     }
 
-    fn extract(&self, _ctx: &Self::Context, draw: &mut dyn FnMut(&dyn Renderable)) {
-        draw(&self.scene);
+    fn extract(&self, _ctx: &Self::Context, snapshot: &mut Snapshot) {
+        self.scene.extract(snapshot);
     }
 
     fn input(&mut self, ctx: &mut Context, input: Input) {

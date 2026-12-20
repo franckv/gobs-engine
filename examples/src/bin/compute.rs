@@ -3,7 +3,7 @@ use std::marker::PhantomData;
 use gobs::{
     core::{ConfigWriter as _, Input, logger},
     game::{AppError, Application, GameContext, GobsContext, GobsGame},
-    render::{RenderConfig, Renderable},
+    render::{RenderConfig, Snapshot},
 };
 
 struct App<Context: GobsContext> {
@@ -21,7 +21,7 @@ impl<Context: GobsContext> GobsGame for App<Context> {
 
     fn update(&mut self, _ctx: &mut Context, _delta: f32) {}
 
-    fn extract(&self, _ctx: &Self::Context, _draw: &mut dyn FnMut(&dyn Renderable)) {}
+    fn extract(&self, _ctx: &Self::Context, _snapshot: &mut Snapshot) {}
 
     fn input(&mut self, _ctx: &mut Context, _input: Input) {}
 
