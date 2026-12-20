@@ -76,7 +76,7 @@ impl<Context: GobsContext> GobsGame for App<Context> {
             .draw(ctx, &mut self.scene, delta, self.input.draw_ui);
     }
 
-    fn extract(&self, _ctx: &mut Self::Context, draw: &mut dyn FnMut(&dyn Renderable)) {
+    fn extract(&self, _ctx: &Self::Context, draw: &mut dyn FnMut(&dyn Renderable)) {
         draw(&self.scene);
     }
 

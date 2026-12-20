@@ -27,7 +27,7 @@ impl<Context: GobsContext> GobsGame for App<Context> {
             .update(delta, |ectx| self.demo.show(ectx, &mut true));
     }
 
-    fn extract(&self, _ctx: &mut Self::Context, _draw: &mut dyn FnMut(&dyn Renderable)) {}
+    fn extract(&self, _ctx: &Self::Context, _draw: &mut dyn FnMut(&dyn Renderable)) {}
 
     fn input(&mut self, _ctx: &mut Context, _input: Input) {}
 

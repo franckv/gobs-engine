@@ -225,7 +225,7 @@ impl<Context: GobsContext> GobsGame for App<Context> {
         }
     }
 
-    fn extract(&self, _ctx: &mut Self::Context, draw: &mut dyn FnMut(&dyn Renderable)) {
+    fn extract(&self, _ctx: &Self::Context, draw: &mut dyn FnMut(&dyn Renderable)) {
         draw(&self.world);
     }
 
