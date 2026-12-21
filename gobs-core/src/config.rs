@@ -12,6 +12,7 @@ pub trait ConfigDefault {
 pub enum ConfigValue {
     StringValue(String),
     IntValue(u32),
+    FloatValue(f32),
     BoolValue(bool),
     ImageFormatValue(ImageFormat),
 }
@@ -25,6 +26,7 @@ pub trait ConfigReader {
     fn get(&self, key: impl AsRef<str>) -> Option<ConfigValue>;
     fn get_string(&self, key: impl AsRef<str>) -> String;
     fn get_int(&self, key: impl AsRef<str>) -> u32;
+    fn get_float(&self, key: impl AsRef<str>) -> f32;
     fn get_bool(&self, key: impl AsRef<str>) -> bool;
     fn get_image_format(&self, key: impl AsRef<str>) -> ImageFormat;
 }
@@ -33,6 +35,7 @@ pub trait ConfigWriter {
     fn register<T: ConfigDefault>(&mut self);
     fn set_string(&mut self, key: impl AsRef<str>, value: &str);
     fn set_int(&mut self, key: impl AsRef<str>, value: u32);
+    fn set_float(&mut self, key: impl AsRef<str>, value: f32);
     fn set_bool(&mut self, key: impl AsRef<str>, value: bool);
     fn set_image_format(&mut self, key: impl AsRef<str>, value: ImageFormat);
 }
@@ -60,6 +63,16 @@ impl ConfigReader for GobsConfig {
             _ => {
                 tracing::warn!(target: logger::CONFIG, "Invalid config option: {}", key.as_ref());
                 0
+            }
+        }
+    }
+
+    fn get_float(&self, key: impl AsRef<str>) -> f32 {
+        match self.read().values.get(key.as_ref()) {
+            Some(ConfigValue::FloatValue(val)) => *val,
+            _ => {
+                tracing::warn!(target: logger::CONFIG, "Invalid config option: {}", key.as_ref());
+                0.
             }
         }
     }
@@ -101,6 +114,12 @@ impl ConfigWriter for GobsConfig {
         self.write()
             .values
             .insert(key.as_ref().to_string(), ConfigValue::IntValue(value));
+    }
+
+    fn set_float(&mut self, key: impl AsRef<str>, value: f32) {
+        self.write()
+            .values
+            .insert(key.as_ref().to_string(), ConfigValue::FloatValue(value));
     }
 
     fn set_bool(&mut self, key: impl AsRef<str>, value: bool) {

@@ -22,6 +22,8 @@ struct App<Context: GobsContext> {
     input: InputManager,
     cube: Option<ResourceHandle<Mesh>>,
     n_cubes: usize,
+    elapsed: f32,
+    cube_interval: f32,
     starting_cube: Option<NodeId>,
 }
 
@@ -41,6 +43,8 @@ impl<Context: GobsContext> GobsGame for App<Context> {
             input: InputManager::new(),
             cube: None,
             n_cubes: 0,
+            elapsed: 0.,
+            cube_interval: 1.,
             starting_cube: None,
         })
     }
@@ -53,17 +57,17 @@ impl<Context: GobsContext> GobsGame for App<Context> {
         self.input.update(delta);
 
         if self.input.process_updates {
-            let tick = ctx.tick();
+            self.elapsed += delta;
 
             if let Some(id) = self.starting_cube
-                && tick >= 99
+                && self.elapsed >= self.cube_interval
             {
                 self.despawn_cube(ctx, id);
 
                 self.starting_cube = None;
             }
 
-            if tick > 0 && tick.is_multiple_of(99) && self.n_cubes < 6 {
+            if self.elapsed >= (1 + self.n_cubes) as f32 * self.cube_interval && self.n_cubes < 6 {
                 self.spawn_cube(ctx);
             }
 

@@ -36,4 +36,4 @@ pub use model::{Model, ModelId};
 pub use renderable::Renderable;
 pub use renderer::Renderer;
 pub use resources::{Mesh, MeshData, MeshLoader, MeshProperties};
-pub use snapshot::{Snapshot, SnapshotItem};
+pub use snapshot::{Snapshot, SnapshotDelta};

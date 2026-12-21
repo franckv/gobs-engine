@@ -98,7 +98,10 @@ impl<Context: GobsContext> World<Context> {
                 pos[2] as f32 * chunk_size,
             ];
 
+            let id = Snapshot::get_id(pos);
+
             snapshot.add_model(
+                id,
                 mesh.clone(),
                 Transform::from_translation(offset.into()),
                 Some(mesh.bounding_box),
@@ -115,6 +118,7 @@ impl<Context: GobsContext> World<Context> {
             );
 
             snapshot.add_model(
+                Snapshot::get_id(hit.pos),
                 self.selection.clone(),
                 transform,
                 None,

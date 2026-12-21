@@ -3,6 +3,7 @@ use glam::Vec3;
 use gobs_core::Transform;
 use gobs_graphics::{Camera, Light};
 use gobs_render::{RenderFlags, Snapshot};
+use slotmap::Key;
 
 use crate::components::{NodeId, NodeValue};
 use crate::graph::scenegraph::SceneGraph;
@@ -116,7 +117,13 @@ impl Scene {
                 let transform = *node.global_transform();
                 let bounding_box = node.bounding.bounding_box;
 
-                snapshot.add_model(model.clone(), transform, Some(bounding_box), render_flags);
+                snapshot.add_model(
+                    node.base.id.data().as_ffi(),
+                    model.clone(),
+                    transform,
+                    Some(bounding_box),
+                    render_flags,
+                );
             }
         });
 

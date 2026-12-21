@@ -14,12 +14,12 @@ use gobs_egui::{UIContext, UIRenderer};
 use gobs_render::{
     GfxContext, Material, MaterialInstance, MaterialInstanceLoader, MaterialLoader, Mesh,
     MeshLoader, Pipeline, PipelineLoader, RenderBuilder, RenderConfig, RenderError,
-    RenderHalConfig, RenderType, Renderer, Snapshot, Texture, TextureLoader,
+    RenderHalConfig, RenderType, Renderer, Snapshot, SnapshotDelta, Texture, TextureLoader,
 };
 use gobs_render_hal::create_hal;
 use gobs_resource::SharedResourceManager;
 
-use crate::{AppError, context::GobsContext};
+use crate::{AppError, config::GameConfig, context::GobsContext};
 
 pub struct Application<R>
 where
@@ -31,14 +31,17 @@ where
     resource_manager: Option<SharedResourceManager>,
     renderer: Option<Renderer>,
     ui: Option<UIRenderer>,
+    inputs: Vec<Input>,
     config: GobsConfig,
     snapshot: Snapshot,
-
+    snapshot_prev: Snapshot,
     close_requested: bool,
     is_minimized: bool,
     title: String,
     width: u32,
     height: u32,
+    accumulator: f32,
+    dt: f32,
 }
 
 impl<R> ApplicationHandler for Application<R>
@@ -86,7 +89,13 @@ where
                     return;
                 }
 
-                self.process_simulation(delta);
+                self.accumulator += delta.min(0.25);
+
+                while self.accumulator >= self.dt {
+                    self.accumulator -= self.dt;
+                    self.process_simulation(self.dt);
+                }
+
                 self.process_render(delta);
             }
             _ => self.process_inputs(event),
@@ -105,14 +114,10 @@ where
         _device_id: winit::event::DeviceId,
         event: winit::event::DeviceEvent,
     ) {
-        if let Some(runnable) = &mut self.runnable
-            && let Some(context) = &mut self.context
-        {
-            tracing::trace!(target: logger::EVENTS, "evt={:?}", event);
+        tracing::trace!(target: logger::EVENTS, "evt={:?}", event);
 
-            if let DeviceEvent::MouseMotion { delta } = event {
-                Self::process_input(context, runnable, Input::MouseMotion(delta.0, delta.1))
-            }
+        if let DeviceEvent::MouseMotion { delta } = event {
+            self.inputs.push(Input::MouseMotion(delta.0, delta.1))
         }
     }
 
@@ -136,14 +141,17 @@ where
             resource_manager: None,
             renderer: None,
             ui: None,
+            inputs: Vec::new(),
             config: Self::default_config(),
             snapshot: Snapshot::default(),
-
+            snapshot_prev: Snapshot::default(),
             close_requested: false,
             is_minimized: false,
             title: title.to_string(),
             width,
             height,
+            accumulator: 0.,
+            dt: 1.,
         }
     }
 
@@ -181,12 +189,18 @@ where
             .await
             .unwrap();
         runnable.start(&mut context).await;
+        runnable.extract(&context, &mut self.snapshot);
+        self.snapshot_prev = self.snapshot.clone();
 
         self.context = Some(context);
         self.runnable = Some(runnable);
         self.resource_manager = Some(resource_manager);
         self.renderer = Some(renderer);
         self.ui = Some(ui);
+
+        let tick_rate = self.config.get_float(GameConfig::TickRate);
+        assert!(tick_rate > 0.);
+        self.dt = 1. / tick_rate;
     }
 
     pub fn with_config<F>(mut self, mut f: F) -> Self
@@ -227,6 +241,7 @@ where
     pub fn default_config() -> GobsConfig {
         let mut config = GobsConfig::default();
         config.register::<RenderConfig>();
+        config.register::<GameConfig>();
         config.register::<RenderHalConfig>();
         config.register::<GltfConfig>();
 
@@ -284,73 +299,56 @@ where
     }
 
     fn process_inputs(&mut self, event: winit::event::WindowEvent) {
-        if let Some(runnable) = &mut self.runnable
-            && let Some(context) = &mut self.context
-        {
-            match event {
-                WindowEvent::KeyboardInput {
-                    event:
-                        KeyEvent {
-                            logical_key: key_code,
-                            state,
-                            text,
-                            ..
-                        },
-                    ..
-                } => match key_code {
-                    keyboard::Key::Named(NamedKey::Escape) => {
-                        tracing::info!(target: logger::EVENTS, "Stopping");
-                        self.close_requested = true;
-                    }
-                    _ => {
-                        let key = key_code.into();
-                        match state {
-                            ElementState::Pressed => {
-                                Self::process_input(context, runnable, Input::KeyPressed(key));
-                                if let Some(text) = text {
-                                    for c in text.chars().filter(|c| !c.is_control()) {
-                                        Self::process_input(context, runnable, Input::Char(c));
-                                    }
+        match event {
+            WindowEvent::KeyboardInput {
+                event:
+                    KeyEvent {
+                        logical_key: key_code,
+                        state,
+                        text,
+                        ..
+                    },
+                ..
+            } => match key_code {
+                keyboard::Key::Named(NamedKey::Escape) => {
+                    tracing::info!(target: logger::EVENTS, "Stopping");
+                    self.close_requested = true;
+                }
+                _ => {
+                    let key = key_code.into();
+                    match state {
+                        ElementState::Pressed => {
+                            self.inputs.push(Input::KeyPressed(key));
+                            if let Some(text) = text {
+                                for c in text.chars().filter(|c| !c.is_control()) {
+                                    self.inputs.push(Input::Char(c));
                                 }
                             }
-                            ElementState::Released => {
-                                Self::process_input(context, runnable, Input::KeyReleased(key));
-                            }
+                        }
+                        ElementState::Released => {
+                            self.inputs.push(Input::KeyReleased(key));
                         }
                     }
-                },
-                WindowEvent::CursorMoved { position, .. } => {
-                    Self::process_input(
-                        context,
-                        runnable,
-                        Input::CursorMoved(position.x, position.y),
-                    );
                 }
-                WindowEvent::MouseWheel { delta, .. } => {
-                    let delta = match delta {
-                        MouseScrollDelta::LineDelta(_, scroll) => scroll * 100.,
-                        MouseScrollDelta::PixelDelta(PhysicalPosition { y: scroll, .. }) => {
-                            scroll as f32
-                        }
-                    };
-                    Self::process_input(context, runnable, Input::MouseWheel(delta));
-                }
-                WindowEvent::MouseInput { button, state, .. } => match state {
-                    ElementState::Pressed => {
-                        Self::process_input(context, runnable, Input::MousePressed(button.into()))
-                    }
-                    ElementState::Released => {
-                        Self::process_input(context, runnable, Input::MouseReleased(button.into()))
-                    }
-                },
-                _ => (),
+            },
+            WindowEvent::CursorMoved { position, .. } => {
+                self.inputs.push(Input::CursorMoved(position.x, position.y));
             }
+            WindowEvent::MouseWheel { delta, .. } => {
+                let delta = match delta {
+                    MouseScrollDelta::LineDelta(_, scroll) => scroll * 100.,
+                    MouseScrollDelta::PixelDelta(PhysicalPosition { y: scroll, .. }) => {
+                        scroll as f32
+                    }
+                };
+                self.inputs.push(Input::MouseWheel(delta));
+            }
+            WindowEvent::MouseInput { button, state, .. } => match state {
+                ElementState::Pressed => self.inputs.push(Input::MousePressed(button.into())),
+                ElementState::Released => self.inputs.push(Input::MouseReleased(button.into())),
+            },
+            _ => (),
         }
-    }
-
-    fn process_input(context: &mut R::Context, runnable: &mut R, input: Input) {
-        context.ui_mut().input(input);
-        runnable.input(context, input);
     }
 
     fn process_simulation(&mut self, delta: f32) {
@@ -359,7 +357,17 @@ where
         {
             // tick starts at 1
             context.set_tick(context.tick() + 1);
+
+            for input in self.inputs.drain(..) {
+                context.ui_mut().input(input);
+                runnable.input(context, input);
+            }
+
             runnable.update(context, delta);
+
+            std::mem::swap(&mut self.snapshot, &mut self.snapshot_prev);
+            self.snapshot.reset();
+            runnable.extract(context, &mut self.snapshot);
         }
     }
 
@@ -394,7 +402,8 @@ where
                     Ok(RenderMode::Bypass) => (),
                     Ok(RenderMode::Engine) => {
                         let config = context.config();
-                        self.snapshot.reset();
+
+                        let extent = renderer.extent();
 
                         let mut builder = RenderBuilder::new(renderer, resource_manager.clone())
                             .draw_bounds(config.get_bool(RenderConfig::DrawBounds))
@@ -404,10 +413,12 @@ where
                             tracing::error!(target: logger::RENDER, "Cannot add ui to render: {}", msg)
                         }
 
-                        runnable.extract(context, &mut self.snapshot);
+                        let alpha = self.accumulator / self.dt;
 
-                        if let Err(msg) = builder.add_renderable(&self.snapshot, RenderType::Scene)
-                        {
+                        let snapshot =
+                            SnapshotDelta::new(&self.snapshot_prev, &self.snapshot, alpha, extent);
+
+                        if let Err(msg) = builder.add_renderable(&snapshot, RenderType::Scene) {
                             tracing::error!(target: logger::RENDER, "Cannot add scene to render: {}", msg)
                         }
 

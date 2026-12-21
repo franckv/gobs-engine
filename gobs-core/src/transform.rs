@@ -94,6 +94,14 @@ impl Transform {
             * Mat4::from_quat(self.rotation)
             * Mat4::from_scale(self.scale);
     }
+
+    pub fn lerp(&self, other: &Self, t: f32) -> Self {
+        let translation = self.translation.lerp(other.translation, t);
+        let rotation = self.rotation.lerp(other.rotation, t);
+        let scale = self.scale.lerp(other.scale, t);
+
+        Transform::new(translation, rotation, scale)
+    }
 }
 
 impl Debug for Transform {
