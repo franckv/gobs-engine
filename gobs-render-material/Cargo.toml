@@ -18,9 +18,9 @@ serde = { workspace = true }
 tracing = { workspace = true }
 
 [dev-dependencies]
+gobs-core = { workspace = true, features = ["thread-local-services"] }
 ron = { workspace = true }
 tracing-subscriber = { workspace = true }
-gobs-resource = { workspace = true, features = ["thread-local-services"] }
 
 [features]
 ci = []

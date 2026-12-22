@@ -17,7 +17,7 @@ use gobs_render::{
     RenderHalConfig, RenderType, Renderer, Snapshot, SnapshotDelta, Texture, TextureLoader,
 };
 use gobs_render_hal::create_hal;
-use gobs_resource::{SharedResourceManager, init_resource_manager, resource_manager};
+use gobs_resource::{SharedResourceManager, resource_manager, resource_manager_service};
 
 use crate::{AppError, config::GameConfig, context::GobsContext};
 
@@ -164,7 +164,7 @@ where
         let mut gfx = create_hal(&self.title, window, self.config.clone(), validation_enabled);
 
         let resource_manager = Self::build_resource_manager(gfx.as_mut());
-        init_resource_manager(resource_manager);
+        resource_manager_service().init(resource_manager);
 
         let ui = UIRenderer::new(gfx.get_extent(), self.config.clone());
 

@@ -281,14 +281,14 @@ impl Default for RenderBatch {
 
 #[cfg(test)]
 mod tests {
-    use gobs_graphics::Shapes;
-    use gobs_render_hal::{GfxContext, RenderHalConfig, create_hal};
-    use gobs_render_material::RenderFlags;
     use tracing::Level;
     use tracing_subscriber::{EnvFilter, FmtSubscriber, fmt::format::FmtSpan};
 
     use gobs_core::{Color, ConfigWriter as _, GobsConfig, Transform, logger, utils::timer::Timer};
-    use gobs_resource::{SharedResourceManager, init_local_resource_manager};
+    use gobs_graphics::Shapes;
+    use gobs_render_hal::{GfxContext, RenderHalConfig, create_hal};
+    use gobs_render_material::RenderFlags;
+    use gobs_resource::{SharedResourceManager, resource_manager_service};
 
     use crate::{
         Mesh, MeshLoader, RenderBatch, RenderConfig, RenderMeshBuilder, RenderModelBuilder,
@@ -322,7 +322,7 @@ mod tests {
             .lock()
             .register_resource::<Mesh, GfxContext>(mesh_loader);
 
-        init_local_resource_manager(resource_manager);
+        resource_manager_service().init_local(resource_manager);
 
         let mesh = RenderMeshBuilder::new("triangle")
             .with_geometry(Shapes::triangle(

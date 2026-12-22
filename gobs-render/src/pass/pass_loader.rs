@@ -138,12 +138,13 @@ impl PassConfig {
 
 #[cfg(test)]
 mod tests {
+    use tracing::Level;
+    use tracing_subscriber::{FmtSubscriber, fmt::format::FmtSpan};
+
     use gobs_core::{ConfigWriter as _, GobsConfig};
     use gobs_render_graph::RenderPassType;
     use gobs_render_hal::{RenderHalConfig, create_hal};
-    use gobs_resource::{SharedResourceManager, init_local_resource_manager};
-    use tracing::Level;
-    use tracing_subscriber::{FmtSubscriber, fmt::format::FmtSpan};
+    use gobs_resource::{SharedResourceManager, resource_manager_service};
 
     use crate::pass::{PassData, pass_loader::PassConfig};
 
@@ -166,7 +167,7 @@ mod tests {
         let mut ctx = create_hal("test", None, config, false);
 
         let resource_manager = SharedResourceManager::new(ctx.frames_in_flight());
-        init_local_resource_manager(resource_manager);
+        resource_manager_service().init_local(resource_manager);
 
         let data = include_str!("../../../examples/resources/pass_config.ron");
 

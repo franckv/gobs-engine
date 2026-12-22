@@ -20,3 +20,6 @@ winit = { workspace = true }
 
 [dev-dependencies]
 tracing-subscriber = { workspace = true}
+
+[features]
+thread-local-services = []

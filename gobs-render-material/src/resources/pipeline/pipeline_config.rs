@@ -214,7 +214,7 @@ mod tests {
     use std::collections::HashMap;
 
     use gobs_graphics::VertexAttribute;
-    use gobs_resource::{SharedResourceManager, init_local_resource_manager};
+    use gobs_resource::{SharedResourceManager, resource_manager_service};
     use tracing::Level;
     use tracing_subscriber::{FmtSubscriber, fmt::format::FmtSpan};
 
@@ -247,7 +247,7 @@ mod tests {
         let ctx = create_hal("test", None, config, false);
 
         let resource_manager = SharedResourceManager::new(ctx.frames_in_flight());
-        init_local_resource_manager(resource_manager);
+        resource_manager_service().init_local(resource_manager);
 
         let data = include_str!("../../../../examples/resources/pipelines.ron");
 
@@ -265,7 +265,7 @@ mod tests {
         let ctx = create_hal("test", None, config, false);
 
         let resource_manager = SharedResourceManager::new(ctx.frames_in_flight());
-        init_local_resource_manager(resource_manager);
+        resource_manager_service().init_local(resource_manager);
 
         let data = include_str!("../../../../examples/resources/pipelines.ron");
 

@@ -7,8 +7,6 @@ pub use resource::{
     Resource, ResourceError, ResourceHandle, ResourceLifetime, ResourceLoader, ResourceProperties,
     ResourceType,
 };
-#[cfg(feature = "thread-local-services")]
-pub use service::init_local_resource_manager;
-pub use service::{init_resource_manager, resource_manager};
+pub use service::{resource_manager, resource_manager_service};
 
 pub mod load;

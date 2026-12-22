@@ -21,8 +21,8 @@ tracing = { workspace = true }
 uuid = { workspace = true }
 
 [dev-dependencies]
+gobs-core = { workspace = true, features = ["thread-local-services"] }
 gobs-vulkan = { workspace = true, features = ["no-validation-panic"] }
-gobs-resource = { workspace = true, features = ["thread-local-services"] }
 tracing-subscriber = { workspace = true }
 
 [build-dependencies]
