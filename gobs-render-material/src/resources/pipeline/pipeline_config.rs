@@ -9,9 +9,9 @@ use gobs_render_hal::{
     ObjectDataLayout, ObjectDataProp, PolygonMode, UniformData as _,
 };
 use gobs_resource::{
-    ResourceManager,
+    ResourceError, ResourceLifetime,
     load::{self, AssetType},
-    {ResourceError, ResourceLifetime},
+    resource_manager,
 };
 
 use crate::{
@@ -79,26 +79,20 @@ struct DepthConfig {
 }
 
 impl PipelinesConfig {
-    pub fn load_resources(
-        ctx: &GfxContext,
-        filename: &str,
-        resource_manager: &mut ResourceManager,
-    ) -> Result<(), ResourceError> {
+    pub fn load_resources(ctx: &GfxContext, filename: &str) -> Result<(), ResourceError> {
         let data = load::load_string_sync(filename, AssetType::RESOURCES)?;
 
-        Self::load_resources_with_data(ctx, &data, resource_manager)
+        Self::load_resources_with_data(ctx, &data)
     }
 
-    fn load_resources_with_data(
-        ctx: &GfxContext,
-        data: &str,
-        resource_manager: &mut ResourceManager,
-    ) -> Result<(), ResourceError> {
+    fn load_resources_with_data(ctx: &GfxContext, data: &str) -> Result<(), ResourceError> {
         let options = ron::options::Options::default()
             .with_default_extension(ron::extensions::Extensions::IMPLICIT_SOME);
         let config: PipelinesConfig = options
             .from_str(data)
             .map_err(|_| ResourceError::InvalidData)?;
+
+        let mut resource_manager = resource_manager().lock();
 
         for pipeline_name in config.compute_pipelines.keys() {
             let pipeline = Self::load_compute_pipeline(&config, pipeline_name);
@@ -220,6 +214,7 @@ mod tests {
     use std::collections::HashMap;
 
     use gobs_graphics::VertexAttribute;
+    use gobs_resource::{SharedResourceManager, init_local_resource_manager};
     use tracing::Level;
     use tracing_subscriber::{FmtSubscriber, fmt::format::FmtSpan};
 
@@ -227,7 +222,6 @@ mod tests {
     use gobs_render_hal::{
         CompareOp, CullMode, FrontFace, PolygonMode, RenderHalConfig, create_hal,
     };
-    use gobs_resource::SharedResourceManager;
 
     use crate::resources::{
         PipelinesConfig,
@@ -252,12 +246,12 @@ mod tests {
 
         let ctx = create_hal("test", None, config, false);
 
+        let resource_manager = SharedResourceManager::new(ctx.frames_in_flight());
+        init_local_resource_manager(resource_manager);
+
         let data = include_str!("../../../../examples/resources/pipelines.ron");
 
-        let resource_manager = SharedResourceManager::new(ctx.frames_in_flight());
-
-        PipelinesConfig::load_resources_with_data(ctx.as_ref(), data, &mut resource_manager.lock())
-            .unwrap();
+        PipelinesConfig::load_resources_with_data(ctx.as_ref(), data).unwrap();
     }
 
     #[test]
@@ -269,6 +263,9 @@ mod tests {
         config.register::<RenderHalConfig>();
 
         let ctx = create_hal("test", None, config, false);
+
+        let resource_manager = SharedResourceManager::new(ctx.frames_in_flight());
+        init_local_resource_manager(resource_manager);
 
         let data = include_str!("../../../../examples/resources/pipelines.ron");
 

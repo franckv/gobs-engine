@@ -6,7 +6,9 @@ use gobs_render_hal::{
     BindResource, BindingGroupLayout, BindingGroupType, BufferType, DescriptorType, GfxContext,
     Handle, RenderHAL, UniformData as _,
 };
-use gobs_resource::{ResourceError, ResourceHandle, ResourceManager, ResourceProperties as _};
+use gobs_resource::{
+    ResourceError, ResourceHandle, ResourceManager, ResourceProperties as _, resource_manager,
+};
 
 use crate::{
     MaterialConstantData, MaterialDataLayout, MaterialDataProp, MaterialDataPropData,
@@ -81,18 +83,14 @@ pub struct MaterialSystem;
 impl MaterialSystem {
     pub fn get_material_data(
         hal: &mut GfxContext,
-        resource_manager: &mut ResourceManager,
         material_instance_handle: ResourceHandle<MaterialInstance>,
     ) -> Result<MaterialRenderData, ResourceError> {
         let mut material_render_flags = RenderFlags::default();
 
-        let pipeline = Self::get_pipeline(
-            hal,
-            resource_manager,
-            material_instance_handle,
-            &mut material_render_flags,
-        )?;
+        let pipeline =
+            Self::get_pipeline(hal, material_instance_handle, &mut material_render_flags)?;
 
+        let mut resource_manager = resource_manager().lock();
         let resource_data = resource_manager.get_data(hal, &material_instance_handle)?;
 
         let material_binding = resource_data.data.material_binding.clone();
@@ -128,7 +126,7 @@ impl MaterialSystem {
         } else {
             Self::get_material_textures_binding(
                 hal,
-                resource_manager,
+                &mut resource_manager,
                 &textures,
                 material_binding
                     .texture_binding_group_layout
@@ -168,10 +166,11 @@ impl MaterialSystem {
 
     fn get_pipeline(
         hal: &mut GfxContext,
-        resource_manager: &mut ResourceManager,
         material_instance_handle: ResourceHandle<MaterialInstance>,
         render_flags: &mut RenderFlags,
     ) -> Result<Handle, ResourceError> {
+        let mut resource_manager = resource_manager().lock();
+
         let material_instance = resource_manager.get(&material_instance_handle)?;
         let material_handle = material_instance.properties.material;
         let material = resource_manager.get(&material_handle)?;

@@ -17,7 +17,7 @@ use gobs_render::{
     RenderHalConfig, RenderType, Renderer, Snapshot, SnapshotDelta, Texture, TextureLoader,
 };
 use gobs_render_hal::create_hal;
-use gobs_resource::SharedResourceManager;
+use gobs_resource::{SharedResourceManager, init_resource_manager, resource_manager};
 
 use crate::{AppError, config::GameConfig, context::GobsContext};
 
@@ -28,7 +28,6 @@ where
     pub runnable: Option<R>,
     pub context: Option<R::Context>,
     pub timer: Timer,
-    resource_manager: Option<SharedResourceManager>,
     renderer: Option<Renderer>,
     ui: Option<UIRenderer>,
     inputs: Vec<Input>,
@@ -138,7 +137,6 @@ where
             context: None,
             runnable: None,
             timer: Timer::new(),
-            resource_manager: None,
             renderer: None,
             ui: None,
             inputs: Vec::new(),
@@ -166,24 +164,16 @@ where
         let mut gfx = create_hal(&self.title, window, self.config.clone(), validation_enabled);
 
         let resource_manager = Self::build_resource_manager(gfx.as_mut());
+        init_resource_manager(resource_manager);
 
-        let ui = UIRenderer::new(
-            gfx.get_extent(),
-            self.config.clone(),
-            resource_manager.clone(),
-        );
+        let ui = UIRenderer::new(gfx.get_extent(), self.config.clone());
 
         let ui_context = UIContext::new(gfx.get_extent());
 
-        let mut context = R::Context::new(
-            &self.title,
-            self.config.clone(),
-            resource_manager.clone(),
-            ui_context,
-        );
+        let mut context = R::Context::new(&self.title, self.config.clone(), ui_context);
         context.set_extent(gfx.get_extent());
 
-        let mut renderer = Renderer::new(gfx, self.config.clone(), &mut resource_manager.lock());
+        let mut renderer = Renderer::new(gfx, self.config.clone());
 
         let mut runnable = R::create_with_gfx(&mut context, renderer.gfx.as_mut())
             .await
@@ -194,7 +184,6 @@ where
 
         self.context = Some(context);
         self.runnable = Some(runnable);
-        self.resource_manager = Some(resource_manager);
         self.renderer = Some(renderer);
         self.ui = Some(ui);
 
@@ -258,10 +247,10 @@ where
     }
 
     #[tracing::instrument(target = "profile", skip_all, level = "trace")]
-    fn update_frame(renderer: &mut Renderer, resource_manager: SharedResourceManager, delta: f32) {
+    fn update_frame(renderer: &mut Renderer, delta: f32) {
         renderer.update(delta);
 
-        let mut resource_manager = resource_manager.lock();
+        let mut resource_manager = resource_manager().lock();
 
         resource_manager.update::<Texture, GfxContext>(renderer.gfx.as_mut());
         resource_manager.update::<Mesh, GfxContext>(renderer.gfx.as_mut());
@@ -385,14 +374,13 @@ where
             && let Some(context) = &mut self.context
             && let Some(renderer) = &mut self.renderer
             && let Some(ui) = &mut self.ui
-            && let Some(resource_manager) = &mut self.resource_manager
         {
             tracing::trace!(target: logger::EVENTS, "[Redraw] FPS: {}", renderer.fps());
 
             context.set_frame_number(renderer.frame_number());
 
             if !renderer.gfx.is_minimized() {
-                Self::update_frame(renderer, resource_manager.clone(), delta);
+                Self::update_frame(renderer, delta);
 
                 if let Some(ui_frame) = context.ui_mut().take_frame() {
                     ui.update(ui_frame);
@@ -405,7 +393,7 @@ where
 
                         let extent = renderer.extent();
 
-                        let mut builder = RenderBuilder::new(renderer, resource_manager.clone())
+                        let mut builder = RenderBuilder::new(renderer)
                             .draw_bounds(config.get_bool(RenderConfig::DrawBounds))
                             .draw_wire(config.get_bool(RenderConfig::DrawWire));
 

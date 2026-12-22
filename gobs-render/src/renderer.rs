@@ -4,7 +4,6 @@ use gobs_core::{ConfigReader as _, GobsConfig, ImageExtent2D, logger};
 use gobs_render_graph::{FrameData, FrameGraph, PassId, RenderError};
 use gobs_render_hal::GfxContext;
 use gobs_render_material::PipelinesConfig;
-use gobs_resource::ResourceManager;
 
 use crate::{
     RenderBatch, RenderConfig,
@@ -54,11 +53,7 @@ pub struct Renderer {
 }
 
 impl Renderer {
-    pub fn new(
-        mut gfx: Box<GfxContext>,
-        config: GobsConfig,
-        resource_manager: &mut ResourceManager,
-    ) -> Self {
+    pub fn new(mut gfx: Box<GfxContext>, config: GobsConfig) -> Self {
         let mut passes = HashMap::new();
 
         let default_extent = gfx.get_extent();
@@ -67,7 +62,6 @@ impl Renderer {
             PipelinesConfig::load_resources(
                 gfx.as_ref(),
                 &config.get_string(RenderConfig::PipelineFileName),
-                resource_manager,
             )
             .expect("Load pipelines");
 
@@ -82,7 +76,6 @@ impl Renderer {
                 |pass_metadata, ty| {
                     if let Some(pass_data) = PassConfig::load_pass_data(
                         gfx.as_mut(),
-                        resource_manager,
                         &passes_config,
                         &pass_metadata.config,
                         ty,

@@ -2,13 +2,12 @@ use std::sync::Arc;
 
 use gobs_graphics::{Bounded as _, BoundingBox, VertexAttribute};
 use gobs_render_material::Material;
-use gobs_resource::{ResourceHandle, SharedResourceManager};
+use gobs_resource::{ResourceHandle, resource_manager};
 
 use crate::{MaterialInstance, Mesh, Model, ModelId, resources::MeshPath};
 
 pub struct RenderModelBuilder<'a> {
     name: &'a str,
-    resource_manager: SharedResourceManager,
     meshes: Vec<(
         ResourceHandle<Mesh>,
         Option<ResourceHandle<MaterialInstance>>,
@@ -17,10 +16,9 @@ pub struct RenderModelBuilder<'a> {
 }
 
 impl<'a> RenderModelBuilder<'a> {
-    pub fn new(resource_manager: SharedResourceManager, name: &'a str) -> Self {
+    pub fn new(name: &'a str) -> Self {
         Self {
             name,
-            resource_manager,
             meshes: Vec::new(),
             bounding_box: BoundingBox::default(),
         }
@@ -28,7 +26,7 @@ impl<'a> RenderModelBuilder<'a> {
 
     pub fn with_mesh(mut self, mesh: ResourceHandle<Mesh>) -> Self {
         {
-            let resource_manager = &self.resource_manager.lock();
+            let resource_manager = resource_manager().lock();
 
             let mesh_properties = &resource_manager
                 .get(&mesh)
@@ -54,7 +52,7 @@ impl<'a> RenderModelBuilder<'a> {
         let vertex_attributes = self.get_vertex_attributes(material);
 
         {
-            let resource_manager = &self.resource_manager.lock();
+            let resource_manager = resource_manager().lock();
 
             if let Some((mesh, material_instance)) = self.meshes.last_mut() {
                 *material_instance = Some(material);
@@ -84,7 +82,7 @@ impl<'a> RenderModelBuilder<'a> {
         &self,
         material_instance: ResourceHandle<MaterialInstance>,
     ) -> VertexAttribute {
-        let resource_manager = self.resource_manager.lock();
+        let resource_manager = resource_manager().lock();
 
         let material_instance = resource_manager
             .get::<MaterialInstance>(&material_instance)

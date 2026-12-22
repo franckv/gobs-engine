@@ -6,7 +6,7 @@ use gobs_core::{ImageExtent2D, Transform};
 use gobs_graphics::{BoundingBox, Camera, Light};
 use gobs_render_hal::GfxContext;
 use gobs_render_material::RenderFlags;
-use gobs_resource::{ResourceError, SharedResourceManager};
+use gobs_resource::ResourceError;
 
 use crate::{Model, RenderBatch, Renderable};
 
@@ -69,16 +69,12 @@ impl Renderable for Snapshot {
     fn draw(
         &self,
         ctx: &mut GfxContext,
-        resource_manager: SharedResourceManager,
         batch: &mut RenderBatch,
         render_flags: RenderFlags,
     ) -> Result<(), ResourceError> {
-        let mut resource_manager = resource_manager.lock();
-
         for (_, item) in &self.items {
             batch.add_model(
                 ctx,
-                &mut resource_manager,
                 item.model.clone(),
                 item.transform,
                 item.bounding_box,
@@ -121,12 +117,9 @@ impl<'a> Renderable for SnapshotDelta<'a> {
     fn draw(
         &self,
         ctx: &mut GfxContext,
-        resource_manager: SharedResourceManager,
         batch: &mut RenderBatch,
         render_flags: RenderFlags,
     ) -> Result<(), ResourceError> {
-        let mut resource_manager = resource_manager.lock();
-
         for (id, item) in &self.current.items {
             let old_item = if let Some(old_item) = self.previous.items.get(id) {
                 old_item
@@ -136,7 +129,6 @@ impl<'a> Renderable for SnapshotDelta<'a> {
 
             batch.add_model(
                 ctx,
-                &mut resource_manager,
                 item.model.clone(),
                 old_item.transform.lerp(&item.transform, self.t),
                 item.bounding_box,

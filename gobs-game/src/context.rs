@@ -7,7 +7,7 @@ use gobs_render::{
     MaterialInstance, MaterialsConfig, Mesh, RenderMaterialBuilder, RenderMeshBuilder,
     RenderModelBuilder, RenderTextureBuilder, Texture,
 };
-use gobs_resource::{ResourceHandle, SharedResourceManager, load};
+use gobs_resource::{ResourceHandle, load, resource_manager};
 use gobs_scene::{SceneBuilder, graph::scenegraph::SceneGraph};
 
 #[derive(Clone, Debug)]
@@ -17,18 +17,12 @@ pub struct AppInfo {
 
 #[allow(async_fn_in_trait)]
 pub trait GobsContext {
-    fn new(
-        name: &str,
-        config: GobsConfig,
-        resource_manager: SharedResourceManager,
-        ui: UIContext,
-    ) -> Self;
+    fn new(name: &str, config: GobsConfig, ui: UIContext) -> Self;
 
     fn config(&self) -> GobsConfig;
     fn ui(&self) -> &UIContext;
     fn ui_mut(&mut self) -> &mut UIContext;
     fn info(&self) -> Arc<AppInfo>;
-    fn resource_manager(&self) -> SharedResourceManager;
 
     fn extent(&self) -> ImageExtent2D;
     fn set_extent(&mut self, extent: ImageExtent2D);
@@ -58,16 +52,10 @@ pub struct GameContext {
     extent: ImageExtent2D,
     frame_number: usize,
     tick: usize,
-    resource_manager: SharedResourceManager,
 }
 
 impl GobsContext for GameContext {
-    fn new(
-        name: &str,
-        config: GobsConfig,
-        resource_manager: SharedResourceManager,
-        ui: UIContext,
-    ) -> Self {
+    fn new(name: &str, config: GobsConfig, ui: UIContext) -> Self {
         Self {
             app_info: Arc::new(AppInfo {
                 name: name.to_string(),
@@ -77,7 +65,6 @@ impl GobsContext for GameContext {
             extent: ImageExtent2D::default(),
             frame_number: 0,
             tick: 0,
-            resource_manager,
         }
     }
 
@@ -95,10 +82,6 @@ impl GobsContext for GameContext {
 
     fn info(&self) -> Arc<AppInfo> {
         self.app_info.clone()
-    }
-
-    fn resource_manager(&self) -> SharedResourceManager {
-        self.resource_manager.clone()
     }
 
     fn extent(&self) -> ImageExtent2D {
@@ -130,19 +113,19 @@ impl GobsContext for GameContext {
     }
 
     fn new_model<'a>(&'a mut self, name: &'a str) -> RenderModelBuilder<'a> {
-        RenderModelBuilder::new(self.resource_manager.clone(), name)
+        RenderModelBuilder::new(name)
     }
 
     fn new_material<'a>(&'a mut self, name: &'a str) -> RenderMaterialBuilder<'a> {
-        RenderMaterialBuilder::new(self.resource_manager.clone(), name)
+        RenderMaterialBuilder::new(name)
     }
 
     fn new_mesh<'a>(&'a mut self, name: &'a str) -> RenderMeshBuilder<'a> {
-        RenderMeshBuilder::new(self.resource_manager.clone(), name)
+        RenderMeshBuilder::new(name)
     }
 
     fn new_texture<'a>(&'a mut self, name: &'a str) -> RenderTextureBuilder<'a> {
-        RenderTextureBuilder::new(self.resource_manager.clone(), name)
+        RenderTextureBuilder::new(name)
     }
 
     fn free_material(
@@ -150,7 +133,7 @@ impl GobsContext for GameContext {
         material_handle: ResourceHandle<MaterialInstance>,
         delete_textures: bool,
     ) {
-        let resource_manager = &mut self.resource_manager.lock();
+        let mut resource_manager = resource_manager().lock();
 
         if let Ok(material) = resource_manager.get(&material_handle) {
             if delete_textures {
@@ -165,26 +148,20 @@ impl GobsContext for GameContext {
     }
 
     fn free_mesh(&mut self, mesh: ResourceHandle<Mesh>) {
-        self.resource_manager.lock().schedule_removal(&mesh);
+        resource_manager().lock().schedule_removal(&mesh);
     }
 
     fn free_texture(&mut self, texture: ResourceHandle<Texture>) {
-        self.resource_manager.lock().schedule_removal(&texture);
+        resource_manager().lock().schedule_removal(&texture);
     }
 
     async fn load_material(&mut self, filename: &str) {
-        MaterialsConfig::load_resources(
-            self.config.clone(),
-            filename,
-            &mut self.resource_manager.lock(),
-        )
-        .await;
+        MaterialsConfig::load_resources(self.config.clone(), filename).await;
     }
 
     fn load_gltf(&mut self, filename: &str) -> SceneGraph {
         let filename = load::get_asset_dir(filename, load::AssetType::MODEL).unwrap();
-        let mut gltf_loader =
-            gltf_load::GLTFLoader::new(self.config.clone(), self.resource_manager.clone()).unwrap();
+        let mut gltf_loader = gltf_load::GLTFLoader::new(self.config.clone()).unwrap();
 
         gltf_loader
             .load(self.config(), filename)

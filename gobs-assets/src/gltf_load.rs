@@ -15,7 +15,7 @@ use gobs_render::{
     BlendMode, MaterialInstance, Mesh, Model, RenderMeshBuilder, RenderModelBuilder,
     TextureProperties, TextureType,
 };
-use gobs_resource::{ResourceHandle, ResourceLifetime, SharedResourceManager};
+use gobs_resource::{ResourceHandle, ResourceLifetime, resource_manager};
 use gobs_scene::{
     components::{NodeId, NodeValue},
     graph::scenegraph::SceneGraph,
@@ -25,21 +25,16 @@ use crate::{AssetError, config::GltfConfig, manager::MaterialManager};
 
 pub struct GLTFLoader {
     material_manager: MaterialManager,
-    resource_manager: SharedResourceManager,
     pub models: Vec<Arc<Model>>,
     pub scene: SceneGraph,
 }
 
 impl GLTFLoader {
-    pub fn new(
-        config: GobsConfig,
-        resource_manager: SharedResourceManager,
-    ) -> Result<Self, AssetError> {
-        let material_manager = MaterialManager::new(config, &mut resource_manager.lock())?;
+    pub fn new(config: GobsConfig) -> Result<Self, AssetError> {
+        let material_manager = MaterialManager::new(config)?;
 
         Ok(Self {
             material_manager,
-            resource_manager,
             models: vec![],
             scene: SceneGraph::new(),
         })
@@ -182,7 +177,7 @@ impl GLTFLoader {
                         }
                     }
 
-                    let mesh = RenderMeshBuilder::new(self.resource_manager.clone(), &name)
+                    let mesh = RenderMeshBuilder::new(&name)
                         .with_geometry(mesh_data.build())
                         .for_material(material)
                         .build();
@@ -191,7 +186,7 @@ impl GLTFLoader {
                 })
                 .collect::<Vec<(ResourceHandle<Mesh>, ResourceHandle<MaterialInstance>)>>();
 
-            let mut model = RenderModelBuilder::new(self.resource_manager.clone(), name);
+            let mut model = RenderModelBuilder::new(name);
             for (mesh, material) in meshes {
                 model = model.with_mesh(mesh).with_material(material);
             }
@@ -262,11 +257,10 @@ impl GLTFLoader {
                     properties.format.mag_filter = mag_filter;
                     properties.format.min_filter = min_filter;
 
-                    let handle = self.resource_manager.lock().add(
-                        properties,
-                        ResourceLifetime::Static,
-                        false,
-                    );
+                    let handle =
+                        resource_manager()
+                            .lock()
+                            .add(properties, ResourceLifetime::Static, false);
 
                     self.material_manager.add_texture(handle);
                 }
@@ -288,11 +282,10 @@ impl GLTFLoader {
                     properties.format.mag_filter = mag_filter;
                     properties.format.min_filter = min_filter;
 
-                    let handle = self.resource_manager.lock().add(
-                        properties,
-                        ResourceLifetime::Static,
-                        false,
-                    );
+                    let handle =
+                        resource_manager()
+                            .lock()
+                            .add(properties, ResourceLifetime::Static, false);
 
                     self.material_manager.add_texture(handle);
                 }
@@ -314,11 +307,10 @@ impl GLTFLoader {
                     properties.format.mag_filter = mag_filter;
                     properties.format.min_filter = min_filter;
 
-                    let handle = self.resource_manager.lock().add(
-                        properties,
-                        ResourceLifetime::Static,
-                        false,
-                    );
+                    let handle =
+                        resource_manager()
+                            .lock()
+                            .add(properties, ResourceLifetime::Static, false);
 
                     self.material_manager.add_texture(handle);
                 }
@@ -368,7 +360,7 @@ impl GLTFLoader {
                                 tracing::debug!(target: logger::RESOURCES, "Using normal texture: {}", normal_texture);
                                 self.material_manager.add_texture_normal_instance(
                                     name,
-                                    &mut self.resource_manager.lock(),
+                                    &mut resource_manager().lock(),
                                     Self::into_blend_mode(mat.alpha_mode()),
                                     color,
                                     texture,
@@ -380,7 +372,7 @@ impl GLTFLoader {
                                 tracing::debug!(target: logger::RESOURCES, "Using diffuse texture with alpha: {:?}", alpha);
                                 self.material_manager.add_texture_instance(
                                     name,
-                                    &mut self.resource_manager.lock(),
+                                    &mut resource_manager().lock(),
                                     Self::into_blend_mode(mat.alpha_mode()),
                                     color,
                                     texture,
@@ -392,7 +384,7 @@ impl GLTFLoader {
                         let alpha = Self::into_blend_mode(mat.alpha_mode());
                         tracing::debug!(target: logger::RESOURCES, "Using color material: {:?}, alpha={:?}", color, alpha);
                         self.material_manager.add_color_instance(
-                            &mut self.resource_manager.lock(),
+                            &mut resource_manager().lock(),
                             alpha,
                             color,
                         );

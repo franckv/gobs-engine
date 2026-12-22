@@ -7,7 +7,7 @@ use gobs_core::{GobsConfig, ImageExtent2D, Transform, logger};
 use gobs_render::{
     GfxContext, Model, RenderBatch, RenderFlags, RenderMeshBuilder, RenderModelBuilder, Renderable,
 };
-use gobs_resource::{ResourceError, SharedResourceManager};
+use gobs_resource::{ResourceError, resource_manager};
 
 use crate::{context::UIFrame, texture::TextureManager};
 
@@ -22,25 +22,19 @@ struct UIVertex {
 pub struct UIRenderer {
     width: f32,
     height: f32,
-    resource_manager: SharedResourceManager,
     textures: TextureManager,
     model: Option<Arc<Model>>,
 }
 
 impl UIRenderer {
-    pub fn new(
-        extent: ImageExtent2D,
-        config: GobsConfig,
-        resource_manager: SharedResourceManager,
-    ) -> Self {
+    pub fn new(extent: ImageExtent2D, config: GobsConfig) -> Self {
         let (width, height): (f32, f32) = extent.into();
 
-        let textures = TextureManager::new(config, &mut resource_manager.lock());
+        let textures = TextureManager::new(config);
 
         UIRenderer {
             width,
             height,
-            resource_manager,
             textures,
             model: None,
         }
@@ -48,14 +42,13 @@ impl UIRenderer {
 
     #[tracing::instrument(target = "profile", skip_all, level = "trace")]
     pub fn update(&mut self, frame: UIFrame) {
-        self.textures
-            .update(frame.textures_delta, &mut self.resource_manager.lock());
+        self.textures.update(frame.textures_delta);
         self.load_model(&frame.primitives);
     }
 
     #[tracing::instrument(target = "profile", skip_all, level = "trace")]
     fn drop_model(&mut self) {
-        let resource_manager = &mut self.resource_manager.lock();
+        let mut resource_manager = resource_manager().lock();
 
         if let Some(model) = self.model.take() {
             for (mesh, _) in &model.meshes {
@@ -120,7 +113,7 @@ impl UIRenderer {
                 let vertices = bytemuck::cast_slice(&vertices).to_vec();
 
                 let material = self.textures.font_by_id(&m.texture_id).unwrap();
-                let mesh = RenderMeshBuilder::new(self.resource_manager.clone(), "ui")
+                let mesh = RenderMeshBuilder::new("ui")
                     .with_bytes(vertices, m.indices.clone())
                     .for_material(material)
                     .with_layer(layer)
@@ -136,7 +129,7 @@ impl UIRenderer {
             span.exit();
         }
 
-        let mut model = RenderModelBuilder::new(self.resource_manager.clone(), "ui");
+        let mut model = RenderModelBuilder::new("ui");
 
         for (mesh, material) in meshes {
             model = model.with_mesh(mesh).with_material(material);
@@ -156,19 +149,11 @@ impl Renderable for UIRenderer {
     fn draw(
         &self,
         ctx: &mut GfxContext,
-        resource_manager: SharedResourceManager,
         batch: &mut RenderBatch,
         render_flags: RenderFlags,
     ) -> Result<(), ResourceError> {
         if let Some(model) = self.model.clone() {
-            batch.add_model(
-                ctx,
-                &mut resource_manager.lock(),
-                model,
-                Transform::IDENTITY,
-                None,
-                render_flags,
-            )?;
+            batch.add_model(ctx, model, Transform::IDENTITY, None, render_flags)?;
 
             batch.add_extent_data(ImageExtent2D::new(self.width as u32, self.height as u32));
         }

@@ -8,7 +8,7 @@ use gobs_render_hal::GfxContext;
 use gobs_render_material::{
     Material, MaterialRenderData, MaterialSystem, Pipeline, RenderFlags, SceneData,
 };
-use gobs_resource::{ResourceError, ResourceHandle, ResourceManager, SharedResourceManager};
+use gobs_resource::{ResourceError, ResourceHandle, resource_manager};
 
 use crate::{
     MaterialInstance, Mesh, RenderMeshBuilder, RenderModelBuilder, Texture, model::Model,
@@ -58,18 +58,14 @@ impl RenderBatch {
     fn get_material(
         &mut self,
         ctx: &mut GfxContext,
-        resource_manager: &mut ResourceManager,
         material_instance_handle: &Option<ResourceHandle<MaterialInstance>>,
     ) -> Result<MaterialRenderData, ResourceError> {
         if let Some(material_instance_handle) = material_instance_handle {
             match self.material_cache.entry(*material_instance_handle) {
                 Entry::Occupied(e) => Ok(e.get().clone()),
                 Entry::Vacant(e) => {
-                    let material = MaterialSystem::get_material_data(
-                        ctx,
-                        resource_manager,
-                        *material_instance_handle,
-                    )?;
+                    let material =
+                        MaterialSystem::get_material_data(ctx, *material_instance_handle)?;
 
                     Ok(e.insert(material).clone())
                 }
@@ -82,7 +78,6 @@ impl RenderBatch {
     pub fn add_model(
         &mut self,
         ctx: &mut GfxContext,
-        resource_manager: &mut ResourceManager,
         model: Arc<Model>,
         transform: Transform,
         bounding_box: Option<BoundingBox>,
@@ -97,7 +92,7 @@ impl RenderBatch {
         }
 
         for (mesh, material_instance_handle) in &model.meshes {
-            let material = self.get_material(ctx, resource_manager, material_instance_handle)?;
+            let material = self.get_material(ctx, material_instance_handle)?;
 
             let render_flags = flags.union(material.material_render_flags);
 
@@ -108,6 +103,7 @@ impl RenderBatch {
             tracing::debug!(target: logger::RENDER, "Add mesh: {} to render list [{:?}]", model.name(), render_flags);
 
             let (vertex_buffer, index_buffer, index_len, vertex_attribute, layer) = {
+                let mut resource_manager = resource_manager().lock();
                 let mesh_data = resource_manager.get_data(ctx, mesh)?;
 
                 (
@@ -237,30 +233,21 @@ impl RenderBatch {
     }
 
     #[tracing::instrument(target = "profile", skip_all, level = "trace")]
-    pub fn finish(&mut self, ctx: &mut GfxContext, resource_manager: SharedResourceManager) {
+    pub fn finish(&mut self, ctx: &mut GfxContext) {
         let bb = self.bounding_geometry.take();
 
         if let Some(bb) = bb {
             let bb = bb.build();
 
-            let mesh = RenderMeshBuilder::new(resource_manager.clone(), "box")
+            let mesh = RenderMeshBuilder::new("box")
                 .with_geometry(bb)
                 .transient(true)
                 .build();
 
-            let model = RenderModelBuilder::new(resource_manager.clone(), "box")
-                .with_mesh(mesh)
-                .build();
+            let model = RenderModelBuilder::new("box").with_mesh(mesh).build();
 
-            self.add_model(
-                ctx,
-                &mut resource_manager.lock(),
-                model,
-                Transform::IDENTITY,
-                None,
-                RenderFlags::BOUNDS,
-            )
-            .expect("Add bounding box");
+            self.add_model(ctx, model, Transform::IDENTITY, None, RenderFlags::BOUNDS)
+                .expect("Add bounding box");
         } else {
             tracing::debug!(target: logger::RENDER, "No bounding box");
         }
@@ -274,7 +261,7 @@ impl RenderBatch {
 
         tracing::debug!(target: logger::RENDER, "Flush resource loaders");
         {
-            let mut resource_manager = resource_manager.lock();
+            let mut resource_manager = resource_manager().lock();
             resource_manager.flush::<Texture, GfxContext>();
             resource_manager.flush::<Mesh, GfxContext>();
             resource_manager.flush::<Pipeline, GfxContext>();
@@ -301,7 +288,7 @@ mod tests {
     use tracing_subscriber::{EnvFilter, FmtSubscriber, fmt::format::FmtSpan};
 
     use gobs_core::{Color, ConfigWriter as _, GobsConfig, Transform, logger, utils::timer::Timer};
-    use gobs_resource::SharedResourceManager;
+    use gobs_resource::{SharedResourceManager, init_local_resource_manager};
 
     use crate::{
         Mesh, MeshLoader, RenderBatch, RenderConfig, RenderMeshBuilder, RenderModelBuilder,
@@ -327,6 +314,7 @@ mod tests {
         config.register::<RenderHalConfig>();
 
         let mut ctx = create_hal("test", None, config, false);
+
         let resource_manager = SharedResourceManager::new(ctx.frames_in_flight());
 
         let mesh_loader = MeshLoader::new(ctx.as_mut());
@@ -334,26 +322,24 @@ mod tests {
             .lock()
             .register_resource::<Mesh, GfxContext>(mesh_loader);
 
-        let mesh = RenderMeshBuilder::new(resource_manager.clone(), "triangle")
+        init_local_resource_manager(resource_manager);
+
+        let mesh = RenderMeshBuilder::new("triangle")
             .with_geometry(Shapes::triangle(
                 &[Color::RED, Color::GREEN, Color::BLUE],
                 1.,
             ))
             .build();
-        let triangle = RenderModelBuilder::new(resource_manager.clone(), "triangle")
-            .with_mesh(mesh)
-            .build();
+        let triangle = RenderModelBuilder::new("triangle").with_mesh(mesh).build();
 
         let mut batch = RenderBatch::new();
 
         let mut timer = Timer::new();
 
         {
-            let mut resource_manager = resource_manager.lock();
             for _ in 0..30000 {
                 let _ = batch.add_model(
                     ctx.as_mut(),
-                    &mut resource_manager,
                     triangle.clone(),
                     Transform::IDENTITY,
                     None,

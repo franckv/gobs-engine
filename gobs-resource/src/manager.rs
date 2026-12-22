@@ -1,3 +1,5 @@
+#[cfg(debug_assertions)]
+use std::time::Duration;
 use std::{
     ops::{Deref, DerefMut},
     panic::Location,
@@ -182,9 +184,17 @@ impl SharedResourceManager {
     #[track_caller]
     pub fn lock(&self) -> SharedResourceManagerGuard<'_> {
         tracing::debug!(target: logger::SYNC, "Locking resource manager by {}", Location::caller());
-        SharedResourceManagerGuard {
-            inner: self.inner.lock(),
-        }
+
+        #[cfg(debug_assertions)]
+        let inner = self
+            .inner
+            .try_lock_for(Duration::from_secs(5))
+            .unwrap_or_else(|| panic!("Lock not released {}", Location::caller()));
+
+        #[cfg(not(debug_assertions))]
+        let inner = self.inner.lock();
+
+        SharedResourceManagerGuard { inner }
     }
 }
 

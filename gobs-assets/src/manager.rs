@@ -3,9 +3,7 @@ use gobs_render::{
     BlendMode, Material, MaterialDataPropData, MaterialInstance, MaterialInstanceProperties,
     MaterialsConfig, Texture, TextureProperties,
 };
-use gobs_resource::{
-    ResourceManager, {ResourceHandle, ResourceLifetime},
-};
+use gobs_resource::{ResourceHandle, ResourceLifetime, ResourceManager, resource_manager};
 
 use crate::AssetError;
 
@@ -50,11 +48,10 @@ pub struct MaterialManager {
 }
 
 impl MaterialManager {
-    pub fn new(
-        config: GobsConfig,
-        resource_manager: &mut ResourceManager,
-    ) -> Result<Self, AssetError> {
-        MaterialsConfig::load_resources_sync(config, "gltf_materials.ron", resource_manager);
+    pub fn new(config: GobsConfig) -> Result<Self, AssetError> {
+        MaterialsConfig::load_resources_sync(config, "gltf_materials.ron");
+
+        let resource_manager = &mut resource_manager().lock();
 
         let texture = resource_manager
             .get_by_name("gltf.texture")

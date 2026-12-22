@@ -2,13 +2,12 @@ use std::sync::Arc;
 
 use gobs_graphics::{MeshGeometry, VertexAttribute};
 use gobs_render_material::Material;
-use gobs_resource::{ResourceHandle, ResourceLifetime, SharedResourceManager};
+use gobs_resource::{ResourceHandle, ResourceLifetime, resource_manager};
 
 use crate::{MaterialInstance, Mesh, MeshProperties};
 
 pub struct RenderMeshBuilder<'a> {
     name: &'a str,
-    resource_manager: SharedResourceManager,
     geometry: Option<Arc<MeshGeometry>>,
     bytes: Option<(Vec<u8>, Vec<u32>)>,
     vertex_attributes: VertexAttribute,
@@ -17,10 +16,9 @@ pub struct RenderMeshBuilder<'a> {
 }
 
 impl<'a> RenderMeshBuilder<'a> {
-    pub fn new(resource_manager: SharedResourceManager, name: &'a str) -> Self {
+    pub fn new(name: &'a str) -> Self {
         Self {
             name,
-            resource_manager,
             geometry: None,
             bytes: None,
             vertex_attributes: VertexAttribute::POSITION
@@ -86,7 +84,7 @@ impl<'a> RenderMeshBuilder<'a> {
             _ => panic!("Invalid mesh data"),
         };
 
-        self.resource_manager
+        resource_manager()
             .lock()
             .add(properties, self.lifetime, false)
     }
@@ -95,7 +93,7 @@ impl<'a> RenderMeshBuilder<'a> {
         &self,
         material_instance: ResourceHandle<MaterialInstance>,
     ) -> VertexAttribute {
-        let resource_manager = self.resource_manager.lock();
+        let resource_manager = resource_manager().lock();
 
         let material_instance = resource_manager
             .get::<MaterialInstance>(&material_instance)

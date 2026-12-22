@@ -8,9 +8,7 @@ use gobs::{
     core::Transform,
     game::{AppInfo, GobsContext},
     render::{Material, MaterialInstance, Mesh, Pipeline, Renderer, Texture, TextureLoader},
-    resource::{
-        ResourceHandle, ResourceManager, ResourceProperties, ResourceType, SharedResourceManager,
-    },
+    resource::{ResourceHandle, ResourceProperties, ResourceType, resource_manager},
     scene::{
         components::{NodeId, NodeValue},
         graph::{node::Node, scenegraph::SceneGraph},
@@ -54,23 +52,16 @@ where
     #[tracing::instrument(target = "profile", skip_all, level = "trace")]
     pub fn draw(&mut self, ctx: &mut C, scene: &mut Scene, delta: f32, visible: bool) {
         let info = ctx.info().clone();
-        let resource_manager = ctx.resource_manager();
 
         ctx.ui_mut().update(delta, |ui| {
             if visible {
-                self.draw_ui(ui, info.clone(), resource_manager.clone(), scene);
+                self.draw_ui(ui, info.clone(), scene);
             }
         });
     }
 
     #[tracing::instrument(target = "profile", skip_all, level = "trace")]
-    fn draw_ui(
-        &mut self,
-        ui: &mut egui::Ui,
-        info: Arc<AppInfo>,
-        resource_manager: SharedResourceManager,
-        scene: &mut Scene,
-    ) {
+    fn draw_ui(&mut self, ui: &mut egui::Ui, info: Arc<AppInfo>, scene: &mut Scene) {
         let s = ui.style_mut();
         for id in s.text_styles.values_mut() {
             id.size = 24.;
@@ -79,11 +70,11 @@ where
         egui::Panel::left("left").show(ui, |ui| {
             ui.heading(&info.name);
 
-            self.show_resources(ui, &resource_manager.lock());
+            self.show_resources(ui);
 
             // self.draw_general(ui, renderer, scene);
 
-            self.show_texture(ui, &resource_manager.lock());
+            self.show_texture(ui);
 
             ui.separator();
 
@@ -98,7 +89,7 @@ where
 
         if self.selected_node != NodeId::default() {
             egui::Panel::right("right").show(ui, |ui| {
-                self.draw_properties(ui, &mut scene.graph, &resource_manager.lock());
+                self.draw_properties(ui, &mut scene.graph);
                 ui.separator();
             });
         }
@@ -107,7 +98,7 @@ where
     }
 
     #[tracing::instrument(target = "profile", skip_all, level = "trace")]
-    fn show_resources(&mut self, ui: &mut egui::Ui, resource_manager: &ResourceManager) {
+    fn show_resources(&mut self, ui: &mut egui::Ui) {
         if ui.button("Show resources").clicked() {
             self.show_resources = true;
         }
@@ -147,23 +138,11 @@ where
                             });
                         })
                         .body(|mut body| {
-                            self.show_resource::<Texture>(&mut body, "Textures", resource_manager);
-                            self.show_resource::<Pipeline>(
-                                &mut body,
-                                "Pipelines",
-                                resource_manager,
-                            );
-                            self.show_resource::<Material>(
-                                &mut body,
-                                "Materials",
-                                resource_manager,
-                            );
-                            self.show_resource::<MaterialInstance>(
-                                &mut body,
-                                "Material instances",
-                                resource_manager,
-                            );
-                            self.show_resource::<Mesh>(&mut body, "Meshes", resource_manager);
+                            self.show_resource::<Texture>(&mut body, "Textures");
+                            self.show_resource::<Pipeline>(&mut body, "Pipelines");
+                            self.show_resource::<Material>(&mut body, "Materials");
+                            self.show_resource::<MaterialInstance>(&mut body, "Material instances");
+                            self.show_resource::<Mesh>(&mut body, "Meshes");
                         });
                 });
             });
@@ -171,12 +150,9 @@ where
         self.show_resources = show_resources;
     }
 
-    fn show_resource<R: ResourceType + 'static>(
-        &mut self,
-        body: &mut TableBody,
-        label: &str,
-        resource_manager: &ResourceManager,
-    ) {
+    fn show_resource<R: ResourceType + 'static>(&mut self, body: &mut TableBody, label: &str) {
+        let resource_manager = resource_manager().lock();
+
         for resource in resource_manager.values::<R>() {
             body.row(10., |mut row| {
                 row.col(|ui| {
@@ -483,7 +459,9 @@ where
     }
 
     #[tracing::instrument(target = "profile", skip_all, level = "trace")]
-    fn draw_mesh(&mut self, ui: &mut egui::Ui, resource_manager: &ResourceManager) {
+    fn draw_mesh(&mut self, ui: &mut egui::Ui) {
+        let resource_manager = resource_manager().lock();
+
         let (mesh, _) = &self.selected_mesh;
 
         if let Some(mesh) = mesh {
@@ -500,8 +478,10 @@ where
     }
 
     #[tracing::instrument(target = "profile", skip_all, level = "trace")]
-    fn show_texture(&mut self, ui: &egui::Ui, resource_manager: &ResourceManager) {
+    fn show_texture(&mut self, ui: &egui::Ui) {
         let mut show_texture = self.show_texture;
+
+        let resource_manager = resource_manager().lock();
 
         egui::Window::new("Texture")
             .open(&mut show_texture)
@@ -527,7 +507,9 @@ where
     }
 
     #[tracing::instrument(target = "profile", skip_all, level = "trace")]
-    fn draw_material(&mut self, ui: &mut egui::Ui, resource_manager: &ResourceManager) {
+    fn draw_material(&mut self, ui: &mut egui::Ui) {
+        let resource_manager = resource_manager().lock();
+
         let (_, material) = &self.selected_mesh;
         if let Some(material) = material {
             let mat_instance_props = &resource_manager
@@ -570,12 +552,7 @@ where
     }
 
     #[tracing::instrument(target = "profile", skip_all, level = "trace")]
-    fn draw_model(
-        &mut self,
-        ui: &mut egui::Ui,
-        node: &mut Node,
-        resource_manager: &ResourceManager,
-    ) {
+    fn draw_model(&mut self, ui: &mut egui::Ui, node: &mut Node) {
         if let NodeValue::Model(model) = &node.base.value {
             egui::CollapsingHeader::new("Model")
                 .default_open(true)
@@ -593,9 +570,9 @@ where
                     ui.label("");
 
                     if self.selected_mesh.0.is_some() {
-                        self.draw_mesh(ui, resource_manager);
+                        self.draw_mesh(ui);
                         ui.label("");
-                        self.draw_material(ui, resource_manager);
+                        self.draw_material(ui);
                         ui.label("");
                     }
                 });
@@ -603,12 +580,7 @@ where
     }
 
     #[tracing::instrument(target = "profile", skip_all, level = "trace")]
-    fn draw_properties(
-        &mut self,
-        ui: &mut egui::Ui,
-        graph: &mut SceneGraph,
-        resource_manager: &ResourceManager,
-    ) {
+    fn draw_properties(&mut self, ui: &mut egui::Ui, graph: &mut SceneGraph) {
         graph.update(self.selected_node, |node| {
             let node_name = match &node.base.value {
                 NodeValue::None => "None",
@@ -625,7 +597,7 @@ where
                     self.draw_local_properties(ui, node);
                     self.draw_global_properties(ui, node);
                     self.draw_aabb(ui, node);
-                    self.draw_model(ui, node, resource_manager);
+                    self.draw_model(ui, node);
 
                     ui.checkbox(&mut node.base.enabled, "enabled");
                     ui.checkbox(&mut node.base.selected, "selected");

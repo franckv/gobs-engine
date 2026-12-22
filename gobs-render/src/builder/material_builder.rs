@@ -1,11 +1,10 @@
 use gobs_render_material::{Material, MaterialDataPropData};
-use gobs_resource::{ResourceHandle, ResourceLifetime, SharedResourceManager};
+use gobs_resource::{ResourceHandle, ResourceLifetime, resource_manager};
 
 use crate::{MaterialInstance, MaterialInstanceProperties, Texture};
 
 pub struct RenderMaterialBuilder<'a> {
     name: &'a str,
-    resource_manager: SharedResourceManager,
     material: Option<ResourceHandle<Material>>,
     textures: Vec<ResourceHandle<Texture>>,
     material_data: Vec<MaterialDataPropData>,
@@ -13,10 +12,9 @@ pub struct RenderMaterialBuilder<'a> {
 }
 
 impl<'a> RenderMaterialBuilder<'a> {
-    pub fn new(resource_manager: SharedResourceManager, name: &'a str) -> Self {
+    pub fn new(name: &'a str) -> Self {
         Self {
             name,
-            resource_manager,
             material: None,
             textures: Vec::new(),
             material_data: Vec::new(),
@@ -25,7 +23,7 @@ impl<'a> RenderMaterialBuilder<'a> {
     }
 
     pub fn from_base(mut self, name: &str) -> Self {
-        self.material = Some(self.resource_manager.lock().get_by_name(name).unwrap());
+        self.material = Some(resource_manager().lock().get_by_name(name).unwrap());
 
         self
     }
@@ -66,7 +64,7 @@ impl<'a> RenderMaterialBuilder<'a> {
             }
         }
 
-        self.resource_manager
+        resource_manager()
             .lock()
             .add(material_instance_properties, self.lifetime, false)
     }
