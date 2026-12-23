@@ -1,13 +1,14 @@
 use indexmap::{IndexMap, map::Entry};
 
+use gobs_core::{ImageExtent2D, logger};
+use gobs_render_hal::{
+    Barrier, BarrierAccess, BarrierStage, BarrierSyncScope, BarrierTarget, GfxContext, ImageLayout,
+};
+
 use crate::{
     FrameData, GraphConfig, PassId, PassMetaData, RenderError, RenderPassType,
     graph::{resource::GraphResourceManager, sync::SyncStatus},
     pass::{Attachment, AttachmentAccess, AttachmentType},
-};
-use gobs_core::{ImageExtent2D, logger};
-use gobs_render_hal::{
-    Barrier, BarrierAccess, BarrierStage, BarrierSyncScope, BarrierTarget, GfxContext, ImageLayout,
 };
 
 #[derive(Clone)]
@@ -398,11 +399,11 @@ impl Default for FrameGraph {
 
 #[cfg(test)]
 mod tests {
-    use gobs_render_hal::{BarrierAccess, BarrierStage, BarrierSyncScope, ImageLayout};
     use tracing::Level;
     use tracing_subscriber::{FmtSubscriber, fmt::format::FmtSpan};
 
     use gobs_core::{ImageExtent2D, logger};
+    use gobs_render_hal::{BarrierAccess, BarrierStage, BarrierSyncScope, ImageLayout};
 
     use crate::GraphConfig;
 

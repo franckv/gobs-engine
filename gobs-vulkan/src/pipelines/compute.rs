@@ -2,8 +2,11 @@ use std::sync::Arc;
 
 use ash::vk;
 
-use crate::pipelines::{Pipeline, PipelineLayout, Shader, ShaderStage};
-use crate::{Wrap, device::Device};
+use crate::{
+    Wrap,
+    device::Device,
+    pipelines::{Pipeline, PipelineLayout, Shader, ShaderStage},
+};
 
 #[derive(Default)]
 pub struct ComputePipelineBuilder {
@@ -15,7 +18,7 @@ pub struct ComputePipelineBuilder {
 
 impl ComputePipelineBuilder {
     pub(crate) fn new(label: &str, device: Arc<Device>) -> Self {
-        ComputePipelineBuilder {
+        Self {
             label: label.to_string(),
             device: Some(device),
             ..Default::default()

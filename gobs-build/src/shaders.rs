@@ -1,7 +1,4 @@
-use std::fs;
-use std::io;
-use std::path::Path;
-use std::process::Command;
+use std::{fs, io, path::Path, process::Command};
 
 pub fn compile_glsl_shaders(path_in: &str, path_out: &str, asm_out: &str) -> Result<(), io::Error> {
     for f in fs::read_dir(path_in)? {

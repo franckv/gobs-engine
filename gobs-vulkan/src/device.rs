@@ -1,19 +1,19 @@
-use std::fmt::Debug;
-use std::sync::Arc;
+use std::{fmt::Debug, sync::Arc};
 
 use ash::{
     ext::debug_utils,
     khr::{push_descriptor, swapchain},
-    vk::{self, FormatFeatureFlags},
+    vk,
 };
 
 use gobs_core::{ImageFormat, logger};
+use gobs_render_hal::ImageUsage;
 
 use crate::{
-    Wrap,
+    IntoVk as _, Wrap,
     error::VulkanError,
     feature::Features,
-    images::{ImageUsage, VkFormat},
+    images::VkFormat,
     instance::Instance,
     physical::PhysicalDevice,
     queue::{Queue, QueueFamily},
@@ -21,6 +21,7 @@ use crate::{
 };
 
 /// Logical device
+#[allow(unused)]
 pub struct Device {
     pub instance: Arc<Instance>,
     device: ash::Device,
@@ -139,11 +140,11 @@ impl Device {
             )
         };
 
-        let tiling: vk::ImageTiling = usage.into();
+        let tiling: vk::ImageTiling = usage.into_vk();
         let flag = if src {
-            FormatFeatureFlags::BLIT_SRC
+            vk::FormatFeatureFlags::BLIT_SRC
         } else {
-            FormatFeatureFlags::BLIT_DST
+            vk::FormatFeatureFlags::BLIT_DST
         };
 
         if tiling == vk::ImageTiling::LINEAR {

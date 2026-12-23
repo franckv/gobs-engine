@@ -3,19 +3,17 @@ use std::sync::Arc;
 use winit::window::Window;
 
 use gobs_core::{ImageExtent2D, ImageFormat, logger};
-use gobs_vulkan::{
-    Queue,
+use gobs_render_hal::{Handle, RenderBackendError};
+
+use crate::{
     device::Device,
-    images::{ColorSpace, Image},
+    hal::registry::ResourcesRegistry,
+    images::ColorSpace,
     instance::Instance,
+    queue::Queue,
     surface::Surface,
     swapchain::{PresentationMode, SwapChain},
     sync::Semaphore,
-};
-
-use crate::{
-    Handle, RenderBackendError, RenderHAL,
-    backend::{VulkanHAL, vulkan::ResourcesRegistry},
 };
 
 pub struct Display {
@@ -42,7 +40,7 @@ impl Display {
         }
     }
 
-    pub fn init(
+    pub(crate) fn init(
         &mut self,
         registry: &mut ResourcesRegistry,
         device: Arc<Device>,
@@ -71,7 +69,7 @@ impl Display {
         }
     }
 
-    pub fn resize(&mut self, registry: &mut ResourcesRegistry, device: Arc<Device>) {
+    pub(crate) fn resize(&mut self, registry: &mut ResourcesRegistry, device: Arc<Device>) {
         if let Some(swapchain) = &self.swapchain
             && let Some(surface) = &self.surface
         {

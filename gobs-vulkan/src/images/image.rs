@@ -1,32 +1,17 @@
-use std::fmt::Debug;
-use std::sync::Arc;
+use std::{fmt::Debug, sync::Arc};
 
 use ash::vk;
-use serde::{Deserialize, Serialize};
 
 use gobs_core::{ImageExtent2D, ImageFormat, logger};
+use gobs_render_hal::{ImageLayout, ImageUsage};
 
 use crate::{
-    Wrap, alloc::Allocator, debug, device::Device, images::format::VkFormat, memory::Memory,
+    IntoVk, Wrap, alloc::Allocator, debug, device::Device, images::format::VkFormat, memory::Memory,
 };
 
-#[derive(Copy, Clone, Debug, Default, Deserialize, Serialize, PartialEq)]
-pub enum ImageLayout {
-    #[default]
-    Undefined,
-    General,
-    TransferSrc,
-    TransferDst,
-    Shader,
-    Depth,
-    DepthRead,
-    Color,
-    Present,
-}
-
-impl From<ImageLayout> for vk::ImageLayout {
-    fn from(val: ImageLayout) -> Self {
-        match val {
+impl IntoVk<vk::ImageLayout> for ImageLayout {
+    fn into_vk(self) -> vk::ImageLayout {
+        match self {
             ImageLayout::Undefined => vk::ImageLayout::UNDEFINED,
             ImageLayout::General => vk::ImageLayout::GENERAL,
             ImageLayout::TransferSrc => vk::ImageLayout::TRANSFER_SRC_OPTIMAL,
@@ -40,19 +25,9 @@ impl From<ImageLayout> for vk::ImageLayout {
     }
 }
 
-#[derive(Copy, Clone, Debug, Default, Deserialize, Serialize, PartialEq)]
-pub enum ImageUsage {
-    Swapchain,
-    Texture,
-    #[default]
-    Color,
-    Depth,
-    File,
-}
-
-impl From<ImageUsage> for vk::ImageUsageFlags {
-    fn from(val: ImageUsage) -> Self {
-        match val {
+impl IntoVk<vk::ImageUsageFlags> for ImageUsage {
+    fn into_vk(self) -> vk::ImageUsageFlags {
+        match self {
             ImageUsage::Swapchain => {
                 vk::ImageUsageFlags::TRANSFER_DST | vk::ImageUsageFlags::COLOR_ATTACHMENT
             }
@@ -73,9 +48,9 @@ impl From<ImageUsage> for vk::ImageUsageFlags {
     }
 }
 
-impl From<ImageUsage> for vk::ImageAspectFlags {
-    fn from(val: ImageUsage) -> Self {
-        match val {
+impl IntoVk<vk::ImageAspectFlags> for ImageUsage {
+    fn into_vk(self) -> vk::ImageAspectFlags {
+        match self {
             ImageUsage::Swapchain => vk::ImageAspectFlags::COLOR,
             ImageUsage::Texture => vk::ImageAspectFlags::COLOR,
             ImageUsage::Color => vk::ImageAspectFlags::COLOR,
@@ -85,9 +60,9 @@ impl From<ImageUsage> for vk::ImageAspectFlags {
     }
 }
 
-impl From<ImageUsage> for vk::ImageTiling {
-    fn from(val: ImageUsage) -> Self {
-        match val {
+impl IntoVk<vk::ImageTiling> for ImageUsage {
+    fn into_vk(self) -> vk::ImageTiling {
+        match self {
             ImageUsage::Swapchain => vk::ImageTiling::OPTIMAL,
             ImageUsage::Texture => vk::ImageTiling::OPTIMAL,
             ImageUsage::Color => vk::ImageTiling::OPTIMAL,
@@ -201,9 +176,9 @@ impl Image {
             .mip_levels(1)
             .array_layers(1)
             .format(VkFormat::from(format).into())
-            .tiling(usage.into())
+            .tiling(usage.into_vk())
             .initial_layout(vk::ImageLayout::UNDEFINED)
-            .usage(usage.into())
+            .usage(usage.into_vk())
             .sharing_mode(vk::SharingMode::EXCLUSIVE)
             .samples(vk::SampleCountFlags::TYPE_1);
 
@@ -222,7 +197,7 @@ impl Image {
             .format(VkFormat::from(format).into())
             .subresource_range(
                 vk::ImageSubresourceRange::default()
-                    .aspect_mask(usage.into())
+                    .aspect_mask(usage.into_vk())
                     .base_mip_level(0)
                     .level_count(1)
                     .base_array_layer(0)

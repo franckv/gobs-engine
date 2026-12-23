@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use gobs_vulkan::buffers::Buffer;
+use crate::buffers::Buffer;
 
 pub struct BufferView {
     pub buffer: Arc<Buffer>,

@@ -2,13 +2,15 @@ use std::sync::Arc;
 
 use ash::vk;
 
+use gobs_render_hal::ImageLayout;
+
 use crate::{
-    Wrap,
+    IntoVk as _, Wrap,
     buffers::Buffer,
     command::CommandBuffer,
     descriptor::DescriptorSetLayout,
     device::Device,
-    images::{Image, ImageLayout, Sampler},
+    images::{Image, Sampler},
     pipelines::Pipeline,
 };
 
@@ -31,6 +33,7 @@ enum ResourceInfoType {
 }
 
 /// Bind resources to shaders
+#[allow(unused)]
 #[derive(Clone, Debug)]
 pub struct DescriptorSet {
     pub device: Arc<Device>,
@@ -69,6 +72,7 @@ pub struct DescriptorSetUpdates {
     updates: Vec<ResourceInfo>,
 }
 
+#[allow(unused)]
 impl DescriptorSetUpdates {
     pub fn new(device: Arc<Device>) -> Self {
         DescriptorSetUpdates {
@@ -151,7 +155,7 @@ impl DescriptorSetUpdates {
         layout: ImageLayout,
     ) -> Self {
         let image_info = vk::DescriptorImageInfo::default()
-            .image_layout(layout.into())
+            .image_layout(layout.into_vk())
             .image_view(image.image_view);
 
         self.updates.push(ResourceInfo {
@@ -171,7 +175,7 @@ impl DescriptorSetUpdates {
         layout: ImageLayout,
     ) -> Self {
         let image_info = vk::DescriptorImageInfo::default()
-            .image_layout(layout.into())
+            .image_layout(layout.into_vk())
             .image_view(image.image_view);
 
         self.updates.push(ResourceInfo {
@@ -192,7 +196,7 @@ impl DescriptorSetUpdates {
         layout: ImageLayout,
     ) -> Self {
         let image_info = vk::DescriptorImageInfo::default()
-            .image_layout(layout.into())
+            .image_layout(layout.into_vk())
             .image_view(image.image_view)
             .sampler(sampler.raw());
 

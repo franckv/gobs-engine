@@ -1,5 +1,7 @@
-use gobs_core::data::data_buffer::{DataBuffer as _, FixedBuffer};
-use gobs_core::logger;
+use gobs_core::{
+    data::data_buffer::{DataBuffer as _, FixedBuffer},
+    logger,
+};
 use gobs_graphics::AttributeData;
 use gobs_render_graph::{FrameData, GraphResourceManager, PassMetaData};
 use gobs_render_hal::{
@@ -8,8 +10,7 @@ use gobs_render_hal::{
 };
 use gobs_render_material::{RenderFlags, SceneData, SceneDataLayout, SceneDataProp};
 
-use crate::render_object::RenderObject;
-use crate::{GfxContext, RenderError, job::RenderJob};
+use crate::{GfxContext, RenderError, job::RenderJob, render_object::RenderObject};
 
 const SCENE_DATA_SIZE: usize = 256;
 

@@ -4,9 +4,11 @@ use ash::vk;
 
 use gobs_core::logger;
 
-use crate::Wrap;
-use crate::descriptor::{DescriptorSet, DescriptorSetLayout};
-use crate::device::Device;
+use crate::{
+    IntoVk as _, Wrap,
+    descriptor::{DescriptorSet, DescriptorSetLayout},
+    device::Device,
+};
 
 const MAX_POOL_SETS: usize = 1024;
 
@@ -49,7 +51,7 @@ impl DescriptorSetPool {
             .bindings
             .iter()
             .map(|binding| vk::DescriptorPoolSize {
-                ty: binding.ty.into(),
+                ty: binding.ty.into_vk(),
                 descriptor_count: binding.count * max_sets as u32,
             })
             .collect();
@@ -173,11 +175,12 @@ impl Drop for DescriptorSetPool {
 
 #[cfg(test)]
 mod tests {
-    use crate::descriptor::{
-        DescriptorSetLayout, DescriptorSetPool, DescriptorStage, DescriptorType,
-    };
     use tracing::Level;
     use tracing_subscriber::{FmtSubscriber, fmt::format::FmtSpan};
+
+    use gobs_render_hal::{DescriptorStage, DescriptorType};
+
+    use crate::descriptor::{DescriptorSetLayout, DescriptorSetPool};
 
     fn setup() {
         let sub = FmtSubscriber::builder()

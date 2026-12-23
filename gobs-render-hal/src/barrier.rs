@@ -1,9 +1,67 @@
-use gobs_vulkan::{
-    images::ImageLayout,
-    sync::{BarrierAccess, BarrierStage},
-};
+use bitflags::bitflags;
 
-use crate::CommandQueueType;
+use crate::{CommandQueueType, ImageLayout};
+
+bitflags! {
+    #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
+    pub struct BarrierAccess: u32 {
+        const ShaderRead = 1;
+        const ShaderWrite = 1 << 1;
+        const ColorAttachmentRead = 1 << 2;
+        const ColorAttachmentWrite = 1 << 3;
+        const DepthStencilAttachmentRead = 1 << 4;
+        const DepthStencilAttachmentWrite = 1 << 5;
+        const ShaderSampledRead = 1 << 6;
+        const ShaderStorageRead = 1 << 7;
+        const ShaderStorageWrite = 1 << 8;
+        const TransferRead = 1 << 9;
+        const TransferWrite = 1 << 10;
+    }
+}
+
+const ALL_READS: BarrierAccess = BarrierAccess::ShaderRead
+    .union(BarrierAccess::ColorAttachmentRead)
+    .union(BarrierAccess::DepthStencilAttachmentRead)
+    .union(BarrierAccess::ShaderStorageRead)
+    .union(BarrierAccess::ShaderSampledRead)
+    .union(BarrierAccess::TransferRead);
+
+const ALL_WRITES: BarrierAccess = BarrierAccess::ShaderWrite
+    .union(BarrierAccess::ColorAttachmentWrite)
+    .union(BarrierAccess::DepthStencilAttachmentWrite)
+    .union(BarrierAccess::ShaderStorageWrite)
+    .union(BarrierAccess::TransferWrite);
+
+impl BarrierAccess {
+    pub fn is_write(&self) -> bool {
+        self.intersects(ALL_WRITES)
+    }
+
+    pub fn has_reads(&self) -> bool {
+        self.intersects(ALL_READS)
+    }
+
+    pub fn reads(&self) -> BarrierAccess {
+        self.intersection(ALL_READS)
+    }
+
+    pub fn writes(&self) -> BarrierAccess {
+        self.intersection(ALL_WRITES)
+    }
+}
+
+bitflags! {
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
+    pub struct BarrierStage: u32 {
+        const TopOfPipe = 1;
+        const ComputeShader = 1 << 1;
+        const FragmentShader = 1 << 2;
+        const FragmentTests = 1 << 3;
+        const ColorAttachmentOutput = 1 << 4;
+        const Transfer = 1 << 5;
+        const BottomOfPipe = 1 << 6;
+        }
+}
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub struct BarrierSyncScope {

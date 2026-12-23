@@ -1,9 +1,10 @@
 #[cfg(test)]
 mod tests {
     use gobs_core::{ConfigWriter as _, GobsConfig, ImageExtent2D, ImageFormat, config_service};
-    use gobs_render_hal::{GfxContext, ImageUsage, RenderHalConfig, create_hal};
+    use gobs_render_hal::{GfxContext, ImageUsage, RenderHalConfig};
     use gobs_render_material::{Material, MaterialLoader, Pipeline, PipelineLoader};
     use gobs_resource::{SharedResourceManager, resource_manager_service};
+    use gobs_vulkan::hal::VulkanHAL;
 
     use crate::{MaterialInstance, MaterialInstanceLoader, RenderConfig, Texture, TextureLoader};
 
@@ -13,7 +14,7 @@ mod tests {
         config.register::<RenderHalConfig>();
         config_service().init_local(config);
 
-        let mut ctx = create_hal("harness", None, true);
+        let mut ctx = VulkanHAL::create_hal("harness", None, true);
 
         let resource_manager = SharedResourceManager::new(ctx.frames_in_flight());
 

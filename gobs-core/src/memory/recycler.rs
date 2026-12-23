@@ -1,14 +1,9 @@
-use std::collections::HashMap;
-use std::fmt::Debug;
-use std::hash::Hash;
-use std::marker::PhantomData;
+use std::{collections::HashMap, fmt::Debug, hash::Hash, marker::PhantomData};
 
 use thiserror::Error;
 use uuid::Uuid;
 
-use crate::data::pool::ObjectPool;
-use crate::logger;
-use crate::memory::buddy::BuddyAllocator;
+use crate::{data::pool::ObjectPool, logger, memory::buddy::BuddyAllocator};
 
 #[derive(Error, Debug)]
 pub enum AllocationError {

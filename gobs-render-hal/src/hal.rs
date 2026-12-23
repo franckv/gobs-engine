@@ -1,28 +1,21 @@
 use std::{any::Any, sync::Arc};
 
 use slotmap::new_key_type;
-use winit::window::Window;
 
 use gobs_core::{
     ImageExtent2D, ImageFormat, SamplerFilter,
     data::data_buffer::{DataBuffer, SliceBuffer},
 };
 use gobs_graphics::VertexAttribute;
-use gobs_vulkan::images::ImageLayout;
 
 use crate::{
-    BindingGroupLayout, BindingGroupType, CommandQueueType, ImageUsage, ObjectDataLayout,
-    RenderBackendError,
-    backend::VulkanHAL,
+    BindingGroupLayout, BindingGroupType, CommandQueueType, ImageLayout, ImageUsage,
+    ObjectDataLayout, RenderBackendError,
     command::CommandBuffer,
     pipeline::{ComputePipelineBuilder, GraphicsPipelineBuilder},
 };
 
 new_key_type! { pub struct Handle; }
-
-pub fn create_hal(name: &str, window: Option<Window>, validation: bool) -> Box<dyn RenderHAL> {
-    Box::new(VulkanHAL::new(name, window, validation))
-}
 
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
 pub enum BufferType {

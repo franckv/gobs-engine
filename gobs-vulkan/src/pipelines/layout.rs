@@ -4,9 +4,7 @@ use ash::vk;
 
 use gobs_core::logger;
 
-use crate::Wrap;
-use crate::descriptor::DescriptorSetLayout;
-use crate::device::Device;
+use crate::{Wrap, descriptor::DescriptorSetLayout, device::Device};
 
 #[derive(Debug)]
 pub struct PipelineLayout {

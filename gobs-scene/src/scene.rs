@@ -1,12 +1,14 @@
 use glam::Vec3;
+use slotmap::Key;
 
 use gobs_core::Transform;
 use gobs_graphics::{Camera, Light};
 use gobs_render::{RenderFlags, Snapshot};
-use slotmap::Key;
 
-use crate::components::{NodeId, NodeValue};
-use crate::graph::scenegraph::SceneGraph;
+use crate::{
+    components::{NodeId, NodeValue},
+    graph::scenegraph::SceneGraph,
+};
 
 pub struct Scene {
     pub graph: SceneGraph,

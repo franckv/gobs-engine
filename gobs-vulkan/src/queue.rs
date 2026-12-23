@@ -1,12 +1,10 @@
-use std::fmt::Debug;
-use std::sync::Arc;
+use std::{fmt::Debug, sync::Arc};
 
 use ash::vk;
 
 use gobs_core::logger;
 
-use crate::Wrap;
-use crate::device::Device;
+use crate::{Wrap, device::Device};
 
 #[derive(Copy, Clone)]
 pub struct QueueFamily {
@@ -50,6 +48,7 @@ pub struct Queue {
     pub family: QueueFamily,
 }
 
+#[allow(unused)]
 impl Queue {
     pub fn new(device: Arc<Device>, family: QueueFamily, index: u32) -> Arc<Self> {
         let queue = unsafe {

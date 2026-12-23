@@ -1,22 +1,25 @@
-use std::ffi::CString;
-use std::sync::Arc;
+use std::{ffi::CString, sync::Arc};
 
-use ash::vk::{self, Extent3D, ImageSubresourceLayers, Offset3D};
+use ash::vk;
 use bytemuck::Pod;
 
 use gobs_core::{ImageExtent2D, logger};
+use gobs_render_hal::{BarrierAccess, BarrierStage, ImageLayout};
 
-use crate::buffers::Buffer;
-use crate::command::CommandPool;
-use crate::descriptor::DescriptorSet;
-use crate::device::Device;
-use crate::framebuffer::Framebuffer;
-use crate::images::{Image, ImageLayout};
-use crate::pipelines::{Pipeline, PipelineLayout, PipelineStage};
-use crate::query::QueryPool;
-use crate::queue::Queue;
-use crate::sync::{BarrierAccess, BarrierStage, Fence, Semaphore};
-use crate::{Wrap, debug};
+use crate::{
+    IntoVk as _, Wrap,
+    buffers::Buffer,
+    command::CommandPool,
+    debug,
+    descriptor::DescriptorSet,
+    device::Device,
+    framebuffer::Framebuffer,
+    images::Image,
+    pipelines::{Pipeline, PipelineLayout, PipelineStage},
+    query::QueryPool,
+    queue::Queue,
+    sync::{Fence, Semaphore},
+};
 
 pub trait IndexType: Copy {
     fn get_index_type() -> vk::IndexType;
@@ -40,6 +43,7 @@ pub struct CommandBuffer {
     command_buffer: vk::CommandBuffer,
 }
 
+#[allow(unused)]
 impl CommandBuffer {
     pub fn new(
         device: Arc<Device>,
@@ -132,7 +136,7 @@ impl CommandBuffer {
                 vk::ImageLayout::GENERAL,
                 &color_value,
                 &[vk::ImageSubresourceRange {
-                    aspect_mask: image.usage.into(),
+                    aspect_mask: image.usage.into_vk(),
                     base_mip_level: 0,
                     level_count: 1,
                     base_array_layer: 0,
@@ -165,7 +169,7 @@ impl CommandBuffer {
         if let Some(color) = color {
             let color_attachment = vk::RenderingAttachmentInfo::default()
                 .image_view(color.image_view)
-                .image_layout(color.layout.into())
+                .image_layout(color.layout.into_vk())
                 .load_op(color_load_op)
                 .store_op(vk::AttachmentStoreOp::STORE)
                 .clear_value(vk::ClearValue {
@@ -186,7 +190,7 @@ impl CommandBuffer {
         if let Some(depth) = depth {
             let depth_attachment = vk::RenderingAttachmentInfo::default()
                 .image_view(depth.image_view)
-                .image_layout(depth.layout.into())
+                .image_layout(depth.layout.into_vk())
                 .load_op(depth_load_op)
                 .store_op(vk::AttachmentStoreOp::STORE)
                 .clear_value(vk::ClearValue {
@@ -435,15 +439,15 @@ impl CommandBuffer {
             .buffer_offset(offset)
             .buffer_image_height(src.extent.height)
             .buffer_row_length(src.extent.width)
-            .image_offset(Offset3D { x: 0, y: 0, z: 0 })
-            .image_extent(Extent3D {
+            .image_offset(vk::Offset3D { x: 0, y: 0, z: 0 })
+            .image_extent(vk::Extent3D {
                 width: src.extent.width,
                 height: src.extent.height,
                 depth: 1,
             })
             .image_subresource(
-                ImageSubresourceLayers::default()
-                    .aspect_mask(src.usage.into())
+                vk::ImageSubresourceLayers::default()
+                    .aspect_mask(src.usage.into_vk())
                     .base_array_layer(0)
                     .layer_count(1)
                     .mip_level(0),
@@ -453,7 +457,7 @@ impl CommandBuffer {
             self.device.raw().cmd_copy_image_to_buffer(
                 self.command_buffer,
                 src.raw(),
-                src.layout.into(),
+                src.layout.into_vk(),
                 dst.raw(),
                 &[copy_info],
             );
@@ -466,19 +470,19 @@ impl CommandBuffer {
         let copy_region = vk::ImageCopy2::default()
             .src_subresource(
                 vk::ImageSubresourceLayers::default()
-                    .aspect_mask(src.usage.into())
+                    .aspect_mask(src.usage.into_vk())
                     .base_array_layer(0)
                     .layer_count(1)
                     .mip_level(0),
             )
             .dst_subresource(
                 vk::ImageSubresourceLayers::default()
-                    .aspect_mask(dst.usage.into())
+                    .aspect_mask(dst.usage.into_vk())
                     .base_array_layer(0)
                     .layer_count(1)
                     .mip_level(0),
             )
-            .extent(Extent3D {
+            .extent(vk::Extent3D {
                 width: src.extent.width,
                 height: src.extent.height,
                 depth: 1,
@@ -527,14 +531,14 @@ impl CommandBuffer {
             ])
             .src_subresource(
                 vk::ImageSubresourceLayers::default()
-                    .aspect_mask(src.usage.into())
+                    .aspect_mask(src.usage.into_vk())
                     .base_array_layer(0)
                     .layer_count(1)
                     .mip_level(0),
             )
             .dst_subresource(
                 vk::ImageSubresourceLayers::default()
-                    .aspect_mask(dst.usage.into())
+                    .aspect_mask(dst.usage.into_vk())
                     .base_array_layer(0)
                     .layer_count(1)
                     .mip_level(0),
@@ -600,16 +604,16 @@ impl CommandBuffer {
         );
 
         let mut barrier_info = vk::ImageMemoryBarrier2::default()
-            .old_layout(src_layout.into())
-            .new_layout(dst_layout.into())
+            .old_layout(src_layout.into_vk())
+            .new_layout(dst_layout.into_vk())
             .image(image.raw())
-            .src_access_mask(src_access.into())
-            .dst_access_mask(dst_access.into())
-            .src_stage_mask(src_stage.into())
-            .dst_stage_mask(dst_stage.into())
+            .src_access_mask(src_access.into_vk())
+            .dst_access_mask(dst_access.into_vk())
+            .src_stage_mask(src_stage.into_vk())
+            .dst_stage_mask(dst_stage.into_vk())
             .subresource_range(
                 vk::ImageSubresourceRange::default()
-                    .aspect_mask(image.usage.into())
+                    .aspect_mask(image.usage.into_vk())
                     .base_mip_level(0)
                     .level_count(vk::REMAINING_MIP_LEVELS)
                     .base_array_layer(0)
@@ -642,8 +646,8 @@ impl CommandBuffer {
         );
 
         let barrier_info = vk::ImageMemoryBarrier2::default()
-            .old_layout(image.layout.into())
-            .new_layout(dst_layout.into())
+            .old_layout(image.layout.into_vk())
+            .new_layout(dst_layout.into_vk())
             .image(image.raw())
             .src_access_mask(vk::AccessFlags2::MEMORY_WRITE)
             .dst_access_mask(vk::AccessFlags2::MEMORY_WRITE | vk::AccessFlags2::MEMORY_READ)
@@ -651,7 +655,7 @@ impl CommandBuffer {
             .dst_stage_mask(vk::PipelineStageFlags2::ALL_COMMANDS)
             .subresource_range(
                 vk::ImageSubresourceRange::default()
-                    .aspect_mask(image.usage.into())
+                    .aspect_mask(image.usage.into_vk())
                     .base_mip_level(0)
                     .level_count(vk::REMAINING_MIP_LEVELS)
                     .base_array_layer(0)

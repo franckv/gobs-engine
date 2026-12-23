@@ -1,17 +1,17 @@
-use std::fmt::Debug;
-use std::fs::File;
-use std::io::{BufReader, Read};
-use std::path::Path;
-use std::ptr;
-use std::sync::Arc;
+use std::{
+    fmt::Debug,
+    fs::File,
+    io::{BufReader, Read},
+    path::Path,
+    ptr,
+    sync::Arc,
+};
 
 use ash::vk;
 
 use gobs_core::logger;
 
-use crate::Wrap;
-use crate::device::Device;
-use crate::error::VulkanError;
+use crate::{Wrap, device::Device, error::VulkanError};
 
 pub enum ShaderType {
     Compute,

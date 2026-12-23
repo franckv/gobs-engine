@@ -1,41 +1,33 @@
-pub mod alloc;
-pub mod buffers;
-pub mod command;
-pub(crate) mod debug;
-pub mod descriptor;
-pub mod device;
-pub mod error;
-pub mod feature;
-pub mod framebuffer;
-pub mod images;
-pub mod instance;
-pub mod memory;
-pub mod physical;
-pub mod pipelines;
-pub mod query;
-pub mod queue;
-pub mod renderpass;
-pub mod surface;
-pub mod swapchain;
-pub mod sync;
+mod alloc;
+mod buffers;
+mod command;
+mod debug;
+mod descriptor;
+mod device;
+mod error;
+mod feature;
+mod framebuffer;
+mod images;
+mod instance;
+mod memory;
+mod physical;
+mod pipelines;
+mod query;
+mod queue;
+mod renderpass;
+mod surface;
+mod swapchain;
+mod sync;
 
-pub use alloc::Allocator;
-pub use buffers::{Buffer, BufferUsage};
-pub use command::{CommandBuffer, CommandPool};
-pub use descriptor::{DescriptorStage, DescriptorType};
-pub use device::Device;
-pub use feature::Features;
-pub use images::{Image, Sampler};
-pub use instance::Instance;
-pub use pipelines::{
-    BlendMode, CompareOp, ComputePipelineBuilder, CullMode, DynamicStateElem, FrontFace,
-    GraphicsPipelineBuilder, Pipeline, PolygonMode, Rect2D, Viewport,
-};
-pub use queue::Queue;
+pub mod hal;
 
 #[cfg(test)]
 mod headless;
 
-pub trait Wrap<T> {
+pub(crate) trait Wrap<T> {
     fn raw(&self) -> T;
+}
+
+pub(crate) trait IntoVk<T> {
+    fn into_vk(self) -> T;
 }

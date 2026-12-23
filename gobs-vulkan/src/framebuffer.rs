@@ -1,15 +1,12 @@
-use std::ptr;
-use std::sync::Arc;
+use std::{ptr, sync::Arc};
 
 use ash::vk;
 
 use gobs_core::{ImageExtent2D, logger};
 
-use crate::Wrap;
-use crate::device::Device;
-use crate::images::Image;
-use crate::renderpass::RenderPass;
+use crate::{Wrap, device::Device, images::Image, renderpass::RenderPass};
 
+#[allow(unused)]
 pub struct Framebuffer {
     device: Arc<Device>,
     framebuffer: vk::Framebuffer,
@@ -17,6 +14,7 @@ pub struct Framebuffer {
     renderpass: Arc<RenderPass>,
 }
 
+#[allow(unused)]
 impl Framebuffer {
     pub fn new(
         device: Arc<Device>,

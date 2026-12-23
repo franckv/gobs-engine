@@ -1,5 +1,7 @@
 use std::collections::HashMap;
 
+use serde::{Deserialize, Serialize};
+
 use gobs_render_graph::RenderPassType;
 use gobs_render_hal::{GfxContext, UniformData as _};
 use gobs_render_material::{Pipeline, RenderFlags, SceneDataLayout, SceneDataProp};
@@ -8,7 +10,6 @@ use gobs_resource::{
     load::{self, AssetType},
     resource_manager,
 };
-use serde::{Deserialize, Serialize};
 
 use crate::pass::{
     PassData, compute::ComputePassData, material::MaterialPassData, present::PresentPassData,
@@ -143,8 +144,9 @@ mod tests {
 
     use gobs_core::{ConfigWriter as _, GobsConfig, config_service};
     use gobs_render_graph::RenderPassType;
-    use gobs_render_hal::{RenderHalConfig, create_hal};
+    use gobs_render_hal::RenderHalConfig;
     use gobs_resource::{SharedResourceManager, resource_manager_service};
+    use gobs_vulkan::hal::VulkanHAL;
 
     use crate::pass::{PassData, pass_loader::PassConfig};
 
@@ -165,7 +167,7 @@ mod tests {
         config.register::<RenderHalConfig>();
         config_service().init_local(config);
 
-        let mut ctx = create_hal("test", None, false);
+        let mut ctx = VulkanHAL::create_hal("test", None, false);
 
         let resource_manager = SharedResourceManager::new(ctx.frames_in_flight());
         resource_manager_service().init_local(resource_manager);

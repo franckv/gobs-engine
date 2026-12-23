@@ -1,5 +1,7 @@
-use winit::event::{self};
-use winit::keyboard::{self};
+use winit::{
+    event::{self},
+    keyboard::{self},
+};
 
 #[derive(Copy, Clone, Debug, PartialEq)]
 pub enum Key {

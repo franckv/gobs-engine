@@ -1,18 +1,19 @@
-use std;
 use std::sync::Arc;
 
-use ash::khr::swapchain;
-use ash::vk;
+use ash::{khr::swapchain, vk};
 
 use gobs_core::logger;
+use gobs_render_hal::ImageUsage;
 
-use crate::Wrap;
-use crate::device::Device;
-use crate::error::VulkanError;
-use crate::images::{Image, ImageUsage, VkFormat};
-use crate::queue::Queue;
-use crate::surface::{Surface, SurfaceFormat};
-use crate::sync::Semaphore;
+use crate::{
+    IntoVk as _, Wrap,
+    device::Device,
+    error::VulkanError,
+    images::{Image, VkFormat},
+    queue::Queue,
+    surface::{Surface, SurfaceFormat},
+    sync::Semaphore,
+};
 
 #[derive(Copy, Clone, Debug, PartialEq)]
 pub enum PresentationMode {
@@ -78,7 +79,7 @@ impl SwapChain {
                 width: extent.width,
                 height: extent.height,
             })
-            .image_usage(ImageUsage::Swapchain.into())
+            .image_usage(ImageUsage::Swapchain.into_vk())
             .image_sharing_mode(vk::SharingMode::EXCLUSIVE)
             .pre_transform(vk::SurfaceTransformFlagsKHR::IDENTITY)
             .composite_alpha(vk::CompositeAlphaFlagsKHR::OPAQUE)

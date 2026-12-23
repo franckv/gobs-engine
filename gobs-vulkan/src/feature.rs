@@ -24,6 +24,7 @@ pub struct Features {
     enabled_features: Feature,
 }
 
+#[allow(unused)]
 impl Features {
     pub fn new() -> Self {
         Self {

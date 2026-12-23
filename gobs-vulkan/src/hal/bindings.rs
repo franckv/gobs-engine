@@ -1,22 +1,20 @@
-use std::{collections::hash_map::Entry, sync::Arc};
+use std::sync::Arc;
 
 use ahash::{HashMap, HashMapExt as _};
 
-use gobs_vulkan as vk;
-
-use vk::{
-    Pipeline,
-    descriptor::{DescriptorSet, DescriptorSetPool, DescriptorSetUpdates},
-    images::ImageLayout,
+use gobs_render_hal::{
+    BindResource, BindingGroupLayout, BindingId, BindingLifetime, DescriptorType, ImageLayout,
 };
 
 use crate::{
-    BindResource, BindingGroupLayout, BindingId, Handle,
-    backend::vulkan::registry::ResourcesRegistry, bindings::BindingLifetime,
+    command::CommandBuffer,
+    descriptor::{DescriptorSet, DescriptorSetLayout, DescriptorSetPool, DescriptorSetUpdates},
+    device::Device,
+    hal::registry::ResourcesRegistry,
+    pipelines::Pipeline,
 };
 
 pub(crate) struct BindingRegistry {
-    frames_in_flight: usize,
     pub(crate) per_frame_pools: Vec<HashMap<u64, DescriptorSetPool>>,
     pub(crate) per_frame_ds_cache: Vec<HashMap<BindingId, DescriptorSet>>,
     pub(crate) static_pools: HashMap<u64, DescriptorSetPool>,
@@ -28,7 +26,6 @@ const MAX_SET: usize = 10;
 impl BindingRegistry {
     pub fn new(frames_in_flight: usize) -> Self {
         Self {
-            frames_in_flight,
             per_frame_pools: (0..frames_in_flight).map(|_| HashMap::new()).collect(),
             per_frame_ds_cache: (0..frames_in_flight).map(|_| HashMap::new()).collect(),
             static_pools: HashMap::new(),
@@ -37,23 +34,23 @@ impl BindingRegistry {
     }
 
     pub fn reset(&mut self, frame_id: usize) {
-        let mut pool_map = &mut self.per_frame_pools[frame_id];
+        let pool_map = &mut self.per_frame_pools[frame_id];
 
         for pool in pool_map.values_mut() {
             pool.reset();
         }
 
-        let mut ds_cache = &mut self.per_frame_ds_cache[frame_id];
+        let ds_cache = &mut self.per_frame_ds_cache[frame_id];
         ds_cache.clear();
     }
 
     pub fn push_descriptor(
         &mut self,
-        device: Arc<vk::Device>,
+        device: Arc<Device>,
         registry: &ResourcesRegistry,
         resource: &BindResource,
         pipeline: &Pipeline,
-        cmd: &vk::CommandBuffer,
+        cmd: &CommandBuffer,
     ) {
         let update = self.generate_update(device, registry, resource);
 
@@ -62,7 +59,7 @@ impl BindingRegistry {
 
     fn get_pool(
         &mut self,
-        device: Arc<vk::Device>,
+        device: Arc<Device>,
         resource: &BindResource,
         frame_id: usize,
         lifetime: BindingLifetime,
@@ -84,7 +81,7 @@ impl BindingRegistry {
 
     pub fn get_ds(
         &mut self,
-        device: Arc<vk::Device>,
+        device: Arc<Device>,
         registry: &ResourcesRegistry,
         resource: &BindResource,
         frame_id: usize,
@@ -121,7 +118,7 @@ impl BindingRegistry {
 
     pub fn update_static_ds(
         &mut self,
-        device: Arc<vk::Device>,
+        device: Arc<Device>,
         registry: &ResourcesRegistry,
         resource: &BindResource,
         binding: usize,
@@ -154,7 +151,7 @@ impl BindingRegistry {
         });
 
         match ty {
-            vk::DescriptorType::SampledImage => {
+            DescriptorType::SampledImage => {
                 if let Some(image) = registry.images.get(handle) {
                     update = update.bind_sampled_image(
                         binding_idx,
@@ -172,7 +169,7 @@ impl BindingRegistry {
 
     fn generate_update(
         &mut self,
-        device: Arc<vk::Device>,
+        device: Arc<Device>,
         registry: &ResourcesRegistry,
         resource: &BindResource,
     ) -> DescriptorSetUpdates {
@@ -182,14 +179,14 @@ impl BindingRegistry {
 
         let mut binding_idx = 0;
 
-        for ((ty, stage, count), bindsets) in
+        for ((ty, _stage, count), bindsets) in
             resource.layout().bindings.iter().zip(resource.bindsets())
         {
             debug_assert!(bindsets.len() <= *count as usize);
             for (handle, index) in bindsets.bindings() {
                 match ty {
                     // scene data, material data
-                    vk::DescriptorType::Uniform => {
+                    DescriptorType::Uniform => {
                         if let Some(buffer) = registry.buffers.get(*handle) {
                             update = update.bind_uniform_buffer(
                                 binding_idx,
@@ -201,7 +198,7 @@ impl BindingRegistry {
                         }
                     }
                     // material ssbo
-                    vk::DescriptorType::StorageBuffer => {
+                    DescriptorType::StorageBuffer => {
                         if let Some(buffer) = registry.buffers.get(*handle) {
                             update = update.bind_storage_buffer(
                                 binding_idx,
@@ -213,7 +210,7 @@ impl BindingRegistry {
                         }
                     }
                     // compute data
-                    vk::DescriptorType::StorageImage => {
+                    DescriptorType::StorageImage => {
                         if let Some(image) = registry.images.get(*handle) {
                             update = update.bind_image(
                                 binding_idx,
@@ -224,12 +221,12 @@ impl BindingRegistry {
                         }
                     }
                     // texture
-                    vk::DescriptorType::Sampler => {
+                    DescriptorType::Sampler => {
                         if let Some(sampler) = registry.samplers.get(*handle) {
                             update = update.bind_sampler(binding_idx, *index as u32, sampler);
                         }
                     }
-                    vk::DescriptorType::SampledImage => {
+                    DescriptorType::SampledImage => {
                         if let Some(image) = registry.images.get(*handle) {
                             update = update.bind_sampled_image(
                                 binding_idx,
@@ -252,11 +249,10 @@ impl BindingRegistry {
 }
 
 pub(crate) fn vk_layout(
-    device: Arc<vk::Device>,
+    device: Arc<Device>,
     layout: &BindingGroupLayout,
-) -> Arc<vk::descriptor::DescriptorSetLayout> {
-    let mut ds_layout =
-        vk::descriptor::DescriptorSetLayout::builder(layout.binding_group_type.set());
+) -> Arc<DescriptorSetLayout> {
+    let mut ds_layout = DescriptorSetLayout::builder(layout.binding_group_type.set());
 
     for (ty, stage, count) in &layout.bindings {
         ds_layout = ds_layout.binding(*ty, *stage, *count);

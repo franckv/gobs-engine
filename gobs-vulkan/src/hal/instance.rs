@@ -2,9 +2,7 @@ use gobs_core::memory::{
     allocator::{Allocation as _, Allocator as _},
     bump::BumpAllocator,
 };
-use gobs_vulkan::{Buffer, DescriptorStage, DescriptorType};
-
-use crate::{BindResource, BindingGroupLayout, BindingGroupType, Handle};
+use gobs_render_hal::Handle;
 
 pub struct InstanceRegistry {
     buffers: Vec<Handle>,
@@ -12,6 +10,7 @@ pub struct InstanceRegistry {
     buffer_size: usize,
 }
 
+#[allow(unused)]
 impl InstanceRegistry {
     pub fn new(buffers: Vec<Handle>, instance_size: usize, capacity: usize) -> Self {
         let total_size = capacity * instance_size;

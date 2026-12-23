@@ -1,22 +1,26 @@
-use std::{any::Any, fmt::Debug, path::Path, sync::Arc};
+use std::{path::Path, sync::Arc};
 
 use indexmap::IndexMap;
 
 use gobs_core::{ImageFormat, logger};
 use gobs_graphics::{AlignMode, VertexAttribute};
-use gobs_vulkan as vk;
-use gobs_vulkan::pipelines::VertexAttributeFormat;
+use gobs_render_hal::{
+    self as hal, BindingGroupLayout, BindingGroupType, BlendMode, CompareOp, CullMode,
+    DynamicStateElem, FrontFace, Handle, ObjectDataLayout, PolygonMode, Rect2D, RenderHAL,
+    UniformData as _, Viewport,
+};
 
-use crate::BindingGroupType;
 use crate::{
-    Handle, ObjectDataLayout, RenderHAL, UniformData,
-    backend::{VulkanHAL, VulkanHALExt, vulkan::bindings::vk_layout},
-    bindings::BindingGroupLayout,
-    pipeline::{ComputePipelineBuilder, GraphicsPipelineBuilder},
+    device::Device,
+    hal::{VulkanHALExt as _, bindings::vk_layout},
+    pipelines::{
+        ComputePipelineBuilder, GraphicsPipelineBuilder, Pipeline, PipelineLayout, Shader,
+        ShaderType, VertexAttributeFormat, VertexLayout, VertexLayoutBindingType,
+    },
 };
 
 pub struct VkPipeline {
-    pub pipeline: vk::Pipeline,
+    pub pipeline: Pipeline,
     pub push_layout: Arc<ObjectDataLayout>,
     pub instance_layout: Arc<ObjectDataLayout>,
     pub descriptor_layout: IndexMap<BindingGroupType, Arc<BindingGroupLayout>>,
@@ -24,25 +28,21 @@ pub struct VkPipeline {
 }
 
 pub(crate) struct VkComputePipelineBuilder {
-    device: Arc<vk::Device>,
-    builder: vk::ComputePipelineBuilder,
+    device: Arc<Device>,
+    builder: ComputePipelineBuilder,
     descriptor_layouts: IndexMap<BindingGroupType, Arc<BindingGroupLayout>>,
     push_constants: usize,
     push_layout: ObjectDataLayout,
 }
 
-impl ComputePipelineBuilder for VkComputePipelineBuilder {
+impl hal::ComputePipelineBuilder for VkComputePipelineBuilder {
     fn shader(
         mut self: Box<Self>,
         filename: &Path,
         entry: &str,
-    ) -> Box<dyn ComputePipelineBuilder> {
-        let compute_shader = vk::pipelines::Shader::from_file(
-            filename,
-            self.device.clone(),
-            vk::pipelines::ShaderType::Compute,
-        )
-        .unwrap_or_else(|e| panic!("Failed to load shader {:?}: {}", filename, e));
+    ) -> Box<dyn hal::ComputePipelineBuilder> {
+        let compute_shader = Shader::from_file(filename, self.device.clone(), ShaderType::Compute)
+            .unwrap_or_else(|e| panic!("Failed to load shader {:?}: {}", filename, e));
 
         self.builder = self.builder.compute_shader(entry, compute_shader);
 
@@ -52,7 +52,7 @@ impl ComputePipelineBuilder for VkComputePipelineBuilder {
     fn binding_group(
         mut self: Box<Self>,
         layout: Arc<BindingGroupLayout>,
-    ) -> Box<dyn ComputePipelineBuilder> {
+    ) -> Box<dyn hal::ComputePipelineBuilder> {
         self.descriptor_layouts
             .insert(layout.binding_group_type, layout);
 
@@ -66,11 +66,8 @@ impl ComputePipelineBuilder for VkComputePipelineBuilder {
             .map(|layout| vk_layout(self.device.clone(), layout))
             .collect();
 
-        let pipeline_layout = vk::pipelines::PipelineLayout::new(
-            self.device.clone(),
-            descriptor_layouts,
-            self.push_constants,
-        );
+        let pipeline_layout =
+            PipelineLayout::new(self.device.clone(), descriptor_layouts, self.push_constants);
 
         let pipeline = self.builder.layout(pipeline_layout).build();
 
@@ -87,10 +84,10 @@ impl ComputePipelineBuilder for VkComputePipelineBuilder {
 }
 
 impl VkComputePipelineBuilder {
-    pub(crate) fn new(name: &str, device: Arc<vk::Device>) -> Self {
+    pub(crate) fn new(name: &str, device: Arc<Device>) -> Self {
         Self {
             device: device.clone(),
-            builder: vk::pipelines::Pipeline::compute_builder(name, device.clone()),
+            builder: Pipeline::compute_builder(name, device.clone()),
             descriptor_layouts: IndexMap::new(),
             push_constants: 0,
             push_layout: ObjectDataLayout::new(false),
@@ -99,8 +96,8 @@ impl VkComputePipelineBuilder {
 }
 
 pub(crate) struct VkGraphicsPipelineBuilder {
-    device: Arc<vk::Device>,
-    builder: vk::GraphicsPipelineBuilder,
+    device: Arc<Device>,
+    builder: GraphicsPipelineBuilder,
     descriptor_layouts: IndexMap<BindingGroupType, Arc<BindingGroupLayout>>,
     push_constants: usize,
     vertex_attributes: VertexAttribute,
@@ -108,18 +105,14 @@ pub(crate) struct VkGraphicsPipelineBuilder {
     instance_layout: ObjectDataLayout,
 }
 
-impl GraphicsPipelineBuilder for VkGraphicsPipelineBuilder {
+impl hal::GraphicsPipelineBuilder for VkGraphicsPipelineBuilder {
     fn vertex_shader(
         mut self: Box<Self>,
         filename: &Path,
         entry: &str,
-    ) -> Box<dyn GraphicsPipelineBuilder> {
-        let shader = vk::pipelines::Shader::from_file(
-            filename,
-            self.device.clone(),
-            vk::pipelines::ShaderType::Vertex,
-        )
-        .unwrap_or_else(|e| panic!("Failed to load shader {:?}: {}", filename, e));
+    ) -> Box<dyn hal::GraphicsPipelineBuilder> {
+        let shader = Shader::from_file(filename, self.device.clone(), ShaderType::Vertex)
+            .unwrap_or_else(|e| panic!("Failed to load shader {:?}: {}", filename, e));
 
         self.builder = self.builder.vertex_shader(entry, shader);
 
@@ -130,13 +123,9 @@ impl GraphicsPipelineBuilder for VkGraphicsPipelineBuilder {
         mut self: Box<Self>,
         filename: &Path,
         entry: &str,
-    ) -> Box<dyn GraphicsPipelineBuilder> {
-        let shader = vk::pipelines::Shader::from_file(
-            filename,
-            self.device.clone(),
-            vk::pipelines::ShaderType::Fragment,
-        )
-        .unwrap_or_else(|e| panic!("Failed to load shader {:?}: {}", filename, e));
+    ) -> Box<dyn hal::GraphicsPipelineBuilder> {
+        let shader = Shader::from_file(filename, self.device.clone(), ShaderType::Fragment)
+            .unwrap_or_else(|e| panic!("Failed to load shader {:?}: {}", filename, e));
 
         self.builder = self.builder.fragment_shader(entry, shader);
 
@@ -146,7 +135,7 @@ impl GraphicsPipelineBuilder for VkGraphicsPipelineBuilder {
     fn instance_layout(
         mut self: Box<Self>,
         layout: ObjectDataLayout,
-    ) -> Box<dyn GraphicsPipelineBuilder> {
+    ) -> Box<dyn hal::GraphicsPipelineBuilder> {
         self.instance_layout = layout;
 
         self
@@ -155,7 +144,7 @@ impl GraphicsPipelineBuilder for VkGraphicsPipelineBuilder {
     fn push_constants(
         mut self: Box<Self>,
         layout: ObjectDataLayout,
-    ) -> Box<dyn GraphicsPipelineBuilder> {
+    ) -> Box<dyn hal::GraphicsPipelineBuilder> {
         self.push_constants = layout.uniform_layout().size();
         self.push_layout = layout;
 
@@ -165,7 +154,7 @@ impl GraphicsPipelineBuilder for VkGraphicsPipelineBuilder {
     fn vertex_attributes(
         mut self: Box<Self>,
         vertex_attributes: VertexAttribute,
-    ) -> Box<dyn GraphicsPipelineBuilder> {
+    ) -> Box<dyn hal::GraphicsPipelineBuilder> {
         self.vertex_attributes = vertex_attributes;
 
         self
@@ -174,10 +163,10 @@ impl GraphicsPipelineBuilder for VkGraphicsPipelineBuilder {
     fn vertex_binding(
         mut self: Box<Self>,
         vertex_attributes: VertexAttribute,
-    ) -> Box<dyn GraphicsPipelineBuilder> {
-        let mut vertex_layout = vk::pipelines::VertexLayout::builder();
+    ) -> Box<dyn hal::GraphicsPipelineBuilder> {
+        let mut vertex_layout = VertexLayout::builder();
         vertex_layout = vertex_layout.binding(
-            vk::pipelines::VertexLayoutBindingType::Vertex,
+            VertexLayoutBindingType::Vertex,
             vertex_attributes.size(AlignMode::Scalar),
         );
 
@@ -198,7 +187,7 @@ impl GraphicsPipelineBuilder for VkGraphicsPipelineBuilder {
     fn binding_group(
         mut self: Box<Self>,
         layout: Arc<BindingGroupLayout>,
-    ) -> Box<dyn GraphicsPipelineBuilder> {
+    ) -> Box<dyn hal::GraphicsPipelineBuilder> {
         self.descriptor_layouts
             .insert(layout.binding_group_type, layout);
 
@@ -207,8 +196,8 @@ impl GraphicsPipelineBuilder for VkGraphicsPipelineBuilder {
 
     fn polygon_mode(
         mut self: Box<Self>,
-        mode: vk::PolygonMode,
-    ) -> Box<dyn GraphicsPipelineBuilder> {
+        mode: PolygonMode,
+    ) -> Box<dyn hal::GraphicsPipelineBuilder> {
         self.builder = self.builder.polygon_mode(mode);
 
         self
@@ -216,8 +205,8 @@ impl GraphicsPipelineBuilder for VkGraphicsPipelineBuilder {
 
     fn viewports(
         mut self: Box<Self>,
-        viewports: Vec<vk::Viewport>,
-    ) -> Box<dyn GraphicsPipelineBuilder> {
+        viewports: Vec<Viewport>,
+    ) -> Box<dyn hal::GraphicsPipelineBuilder> {
         self.builder = self.builder.viewports(viewports);
 
         self
@@ -225,8 +214,8 @@ impl GraphicsPipelineBuilder for VkGraphicsPipelineBuilder {
 
     fn scissors(
         mut self: Box<Self>,
-        scissors: Vec<vk::Rect2D>,
-    ) -> Box<dyn GraphicsPipelineBuilder> {
+        scissors: Vec<Rect2D>,
+    ) -> Box<dyn hal::GraphicsPipelineBuilder> {
         self.builder = self.builder.scissors(scissors);
 
         self
@@ -234,8 +223,8 @@ impl GraphicsPipelineBuilder for VkGraphicsPipelineBuilder {
 
     fn dynamic_states(
         mut self: Box<Self>,
-        states: &[vk::DynamicStateElem],
-    ) -> Box<dyn GraphicsPipelineBuilder> {
+        states: &[DynamicStateElem],
+    ) -> Box<dyn hal::GraphicsPipelineBuilder> {
         self.builder = self.builder.dynamic_states(states);
 
         self
@@ -245,13 +234,13 @@ impl GraphicsPipelineBuilder for VkGraphicsPipelineBuilder {
         mut self: Box<Self>,
         color_format: Option<ImageFormat>,
         depth_format: Option<ImageFormat>,
-    ) -> Box<dyn GraphicsPipelineBuilder> {
+    ) -> Box<dyn hal::GraphicsPipelineBuilder> {
         self.builder = self.builder.attachments(color_format, depth_format);
 
         self
     }
 
-    fn depth_test_disable(mut self: Box<Self>) -> Box<dyn GraphicsPipelineBuilder> {
+    fn depth_test_disable(mut self: Box<Self>) -> Box<dyn hal::GraphicsPipelineBuilder> {
         self.builder = self.builder.depth_test_disable();
 
         self
@@ -260,8 +249,8 @@ impl GraphicsPipelineBuilder for VkGraphicsPipelineBuilder {
     fn depth_test_enable(
         mut self: Box<Self>,
         write_enable: bool,
-        op: vk::CompareOp,
-    ) -> Box<dyn GraphicsPipelineBuilder> {
+        op: CompareOp,
+    ) -> Box<dyn hal::GraphicsPipelineBuilder> {
         self.builder = self.builder.depth_test_enable(write_enable, op);
 
         self
@@ -269,14 +258,17 @@ impl GraphicsPipelineBuilder for VkGraphicsPipelineBuilder {
 
     fn blending_enabled(
         mut self: Box<Self>,
-        blend_mode: vk::BlendMode,
-    ) -> Box<dyn GraphicsPipelineBuilder> {
+        blend_mode: BlendMode,
+    ) -> Box<dyn hal::GraphicsPipelineBuilder> {
         self.builder = self.builder.blending_enabled(blend_mode);
 
         self
     }
 
-    fn cull_mode(mut self: Box<Self>, cull_mode: vk::CullMode) -> Box<dyn GraphicsPipelineBuilder> {
+    fn cull_mode(
+        mut self: Box<Self>,
+        cull_mode: CullMode,
+    ) -> Box<dyn hal::GraphicsPipelineBuilder> {
         self.builder = self.builder.cull_mode(cull_mode);
 
         self
@@ -284,8 +276,8 @@ impl GraphicsPipelineBuilder for VkGraphicsPipelineBuilder {
 
     fn front_face(
         mut self: Box<Self>,
-        front_face: vk::FrontFace,
-    ) -> Box<dyn GraphicsPipelineBuilder> {
+        front_face: FrontFace,
+    ) -> Box<dyn hal::GraphicsPipelineBuilder> {
         self.builder = self.builder.front_face(front_face);
 
         self
@@ -300,11 +292,8 @@ impl GraphicsPipelineBuilder for VkGraphicsPipelineBuilder {
             .map(|layout| vk_layout(self.device.clone(), layout))
             .collect();
 
-        let pipeline_layout = vk::pipelines::PipelineLayout::new(
-            self.device.clone(),
-            descriptor_layouts,
-            self.push_constants,
-        );
+        let pipeline_layout =
+            PipelineLayout::new(self.device.clone(), descriptor_layouts, self.push_constants);
 
         let pipeline = self.builder.layout(pipeline_layout).build();
 
@@ -321,10 +310,10 @@ impl GraphicsPipelineBuilder for VkGraphicsPipelineBuilder {
 }
 
 impl VkGraphicsPipelineBuilder {
-    pub(crate) fn new(name: &str, device: Arc<vk::Device>) -> Self {
+    pub(crate) fn new(name: &str, device: Arc<Device>) -> Self {
         Self {
             device: device.clone(),
-            builder: vk::pipelines::Pipeline::graphics_builder(name, device.clone()),
+            builder: Pipeline::graphics_builder(name, device.clone()),
             descriptor_layouts: IndexMap::new(),
             push_constants: 0,
             vertex_attributes: VertexAttribute::empty(),

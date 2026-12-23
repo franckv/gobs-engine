@@ -9,7 +9,7 @@ pub(crate) mod registry;
 mod stats;
 mod textures;
 
-use std::{any::Any, collections::HashMap, sync::Arc};
+use std::{any::Any, sync::Arc};
 
 use winit::{
     dpi::PhysicalPosition,
@@ -17,33 +17,38 @@ use winit::{
 };
 
 use gobs_core::{
-    ConfigReader as _, GobsConfig, ImageExtent2D, ImageFormat, SamplerFilter, config,
+    ConfigReader as _, ImageExtent2D, ImageFormat, SamplerFilter, config,
     data::data_buffer::{DataBuffer, SliceBuffer},
     logger,
 };
 use gobs_graphics::VertexAttribute;
-use gobs_vulkan::{self as vk, Device, images::ImageLayout};
+use gobs_render_hal::{
+    BindingGroupLayout, BindingGroupType, BufferType, CommandBuffer, CommandQueueType,
+    ComputePipelineBuilder, GraphicsPipelineBuilder, Handle, ImageLayout, ImageUsage,
+    ObjectDataLayout, RenderBackendError, RenderHAL, RenderHalConfig,
+};
 
 use crate::{
-    BindResource, BindingGroupLayout, BindingGroupType, CommandBuffer, CommandQueueType,
-    ImageUsage, ObjectDataLayout, RenderBackendError, RenderHalConfig,
-    backend::vulkan::{
+    alloc::Allocator,
+    buffers::Buffer,
+    device::Device,
+    feature::Features,
+    hal::{
         bindings::BindingRegistry,
-        buffer::BufferView,
         command::VkCommandBuffer,
         display::Display,
         instance::InstanceRegistry,
         material::MaterialRegistry,
         pipeline::{VkComputePipelineBuilder, VkGraphicsPipelineBuilder},
         registry::ResourcesRegistry,
-        stats::GpuStats,
         textures::TextureRegistry,
     },
-    hal::{BufferType, Handle, RenderHAL},
-    pipeline::{ComputePipelineBuilder, GraphicsPipelineBuilder},
+    images::{Image, Sampler},
+    instance::Instance,
+    queue::Queue,
 };
 
-pub trait VulkanHALExt {
+pub(crate) trait VulkanHALExt {
     fn get(&self) -> &VulkanHAL;
     fn get_mut(&mut self) -> &mut VulkanHAL;
 }
@@ -65,12 +70,11 @@ pub struct VulkanHAL {
     materials: MaterialRegistry,
     instances: InstanceRegistry,
     frames_in_flight: usize,
-    pub display: Display,
-    pub graphics_queue: Arc<vk::Queue>,
-    pub transfer_queue: Arc<vk::Queue>,
-    pub allocator: Arc<vk::Allocator>,
-    pub device: Arc<vk::Device>,
-    pub instance: Arc<vk::Instance>,
+    pub(crate) display: Display,
+    pub(crate) graphics_queue: Arc<Queue>,
+    pub(crate) transfer_queue: Arc<Queue>,
+    pub(crate) allocator: Arc<Allocator>,
+    pub(crate) device: Arc<Device>,
 }
 
 impl RenderHAL for VulkanHAL {
@@ -185,7 +189,7 @@ impl RenderHAL for VulkanHAL {
         usage: ImageUsage,
         extent: ImageExtent2D,
     ) -> Handle {
-        let image = vk::images::Image::new(
+        let image = Image::new(
             name,
             self.device.clone(),
             format,
@@ -294,7 +298,7 @@ impl RenderHAL for VulkanHAL {
     }
 
     fn create_sampler(&mut self, mag_filter: SamplerFilter, min_filter: SamplerFilter) -> Handle {
-        let sampler = vk::images::Sampler::new(self.device.clone(), mag_filter, min_filter);
+        let sampler = Sampler::new(self.device.clone(), mag_filter, min_filter);
 
         self.registry.samplers.insert(sampler)
     }
@@ -398,12 +402,16 @@ impl RenderHAL for VulkanHAL {
                 surface
                     .window
                     .set_cursor_grab(CursorGrabMode::Locked)
-                    .or_else(|_| surface.window.set_cursor_grab(CursorGrabMode::Confined));
+                    .or_else(|_| surface.window.set_cursor_grab(CursorGrabMode::Confined))
+                    .unwrap();
                 let extent = surface.window.inner_size();
                 let center = PhysicalPosition::new(extent.width / 2, extent.height / 2);
-                surface.window.set_cursor_position(center);
+                surface.window.set_cursor_position(center).unwrap();
             } else {
-                surface.window.set_cursor_grab(CursorGrabMode::None);
+                surface
+                    .window
+                    .set_cursor_grab(CursorGrabMode::None)
+                    .unwrap();
             }
             surface.window.set_cursor_visible(!lock);
         }
@@ -445,7 +453,7 @@ impl RenderHAL for VulkanHAL {
     }
 
     fn create_gpu_stats(&mut self) -> Handle {
-        let stats = GpuStats::new(self.device.clone());
+        let stats = stats::GpuStats::new(self.device.clone());
 
         self.registry.stats.insert(stats)
     }
@@ -467,8 +475,12 @@ impl RenderHAL for VulkanHAL {
 }
 
 impl VulkanHAL {
+    pub fn create_hal(name: &str, window: Option<Window>, validation: bool) -> Box<dyn RenderHAL> {
+        Box::new(Self::new(name, window, validation))
+    }
+
     pub fn new(name: &str, window: Option<Window>, validation: bool) -> Self {
-        let instance = vk::Instance::new(name, 1, window.as_ref(), validation).unwrap();
+        let instance = Instance::new(name, 1, window.as_ref(), validation).unwrap();
 
         let mut display = Display::new(instance.clone(), window);
 
@@ -477,7 +489,7 @@ impl VulkanHAL {
         let graphics_queue = device.clone().graphics_queue();
         let transfer_queue = device.clone().transfer_queue();
 
-        let allocator = vk::Allocator::new(device.clone());
+        let allocator = Allocator::new(device.clone());
 
         let config = config().read();
         let frames_in_flight = config.get_int(RenderHalConfig::FramesInFlight) as usize;
@@ -491,7 +503,7 @@ impl VulkanHAL {
         let mut registry = ResourcesRegistry::default();
         let bindings = BindingRegistry::new(frames_in_flight);
 
-        let sampler = vk::images::Sampler::new(
+        let sampler = Sampler::new(
             device.clone(),
             SamplerFilter::FilterLinear,
             SamplerFilter::FilterLinear,
@@ -551,12 +563,11 @@ impl VulkanHAL {
             transfer_queue,
             allocator,
             device,
-            instance,
         }
     }
 
-    fn create_device(instance: Arc<vk::Instance>, display: &Display) -> Arc<vk::Device> {
-        let expected_features = vk::Features::default()
+    fn create_device(instance: Arc<Instance>, display: &Display) -> Arc<Device> {
+        let expected_features = Features::default()
             .fill_mode_non_solid()
             .shader_draw_parameters()
             .buffer_device_address()
@@ -573,7 +584,7 @@ impl VulkanHAL {
 
         tracing::info!(target: logger::INIT, "Using adapter {}", p_device.name);
 
-        vk::Device::new(instance.clone(), p_device, display.surface.as_deref()).unwrap()
+        Device::new(instance.clone(), p_device, display.surface.as_deref()).unwrap()
     }
 
     fn create_buffer_internal(
@@ -581,24 +592,14 @@ impl VulkanHAL {
         size: usize,
         ty: BufferType,
         device: Arc<Device>,
-        allocator: Arc<vk::Allocator>,
+        allocator: Arc<Allocator>,
         registry: &mut ResourcesRegistry,
     ) -> Handle {
         tracing::debug!(target: logger::RESOURCES, "Create buffer {}, size={}", name, size);
 
-        let usage = match ty {
-            BufferType::Vertex => vk::BufferUsage::Vertex,
-            BufferType::Index => vk::BufferUsage::Index,
-            BufferType::Instance => vk::BufferUsage::Instance,
-            BufferType::Staging => vk::BufferUsage::Staging,
-            BufferType::StagingDst => vk::BufferUsage::StagingDst,
-            BufferType::Uniform => vk::BufferUsage::Uniform,
-            BufferType::Storage => vk::BufferUsage::Storage,
-        };
+        let buffer = Buffer::new(name, size, ty, device.clone(), allocator.clone());
 
-        let buffer = vk::buffers::Buffer::new(name, size, usage, device.clone(), allocator.clone());
-
-        let buffer_view = BufferView {
+        let buffer_view = buffer::BufferView {
             buffer: Arc::new(buffer),
             offset: 0,
             len: size,

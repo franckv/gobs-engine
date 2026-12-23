@@ -3,33 +3,18 @@ use std::{ffi::CString, sync::Arc};
 use ash::vk;
 
 use gobs_core::logger;
+use gobs_render_hal::Rect2D;
 
 use crate::{
-    Wrap,
+    IntoVk, Wrap,
     device::Device,
     pipelines::{
         ComputePipelineBuilder, GraphicsPipelineBuilder, PipelineLayout, Shader, ShaderType,
     },
 };
 
-pub struct Rect2D {
-    x: i32,
-    y: i32,
-    width: u32,
-    height: u32,
-}
-
-impl Rect2D {
-    pub fn new(x: i32, y: i32, width: u32, height: u32) -> Self {
-        Rect2D {
-            x,
-            y,
-            width,
-            height,
-        }
-    }
-
-    pub fn raw(&self) -> vk::Rect2D {
+impl IntoVk<vk::Rect2D> for Rect2D {
+    fn into_vk(self) -> vk::Rect2D {
         vk::Rect2D {
             offset: vk::Offset2D {
                 x: self.x,

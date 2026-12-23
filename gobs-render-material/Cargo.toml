@@ -19,6 +19,7 @@ tracing = { workspace = true }
 
 [dev-dependencies]
 gobs-core = { workspace = true, features = ["thread-local-services"] }
+gobs-vulkan = { workspace = true }
 ron = { workspace = true }
 tracing-subscriber = { workspace = true }
 

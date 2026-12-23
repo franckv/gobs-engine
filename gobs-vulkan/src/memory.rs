@@ -1,5 +1,4 @@
-use std::mem::align_of;
-use std::sync::Arc;
+use std::{mem::align_of, sync::Arc};
 
 use ash::vk::Handle;
 use bytemuck::Pod;
@@ -7,8 +6,7 @@ use gpu_allocator::vulkan;
 
 use gobs_core::logger;
 
-use crate::alloc::Allocator;
-use crate::device::Device;
+use crate::{alloc::Allocator, device::Device};
 
 #[allow(unused)]
 pub struct Memory {

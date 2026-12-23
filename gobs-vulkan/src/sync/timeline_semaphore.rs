@@ -4,14 +4,14 @@ use ash::vk;
 
 use gobs_core::logger;
 
-use crate::device::Device;
-use crate::{Wrap, debug};
+use crate::{Wrap, debug, device::Device};
 
 pub struct TimeLineSemaphore {
     device: Arc<Device>,
     semaphore: vk::Semaphore,
 }
 
+#[allow(unused)]
 impl TimeLineSemaphore {
     pub fn new(device: Arc<Device>, label: &str, value: u64) -> Self {
         let mut semaphore_type_info = vk::SemaphoreTypeCreateInfo::default()

@@ -1,18 +1,17 @@
-use std;
 use std::sync::Arc;
 
 use ash::vk;
 
 use gobs_core::logger;
 
-use crate::device::Device;
-use crate::{Wrap, debug};
+use crate::{Wrap, debug, device::Device};
 
 pub struct Fence {
     device: Arc<Device>,
     fence: vk::Fence,
 }
 
+#[allow(unused)]
 impl Fence {
     pub fn new(device: Arc<Device>, signaled: bool, label: &str) -> Self {
         let flags = if signaled {

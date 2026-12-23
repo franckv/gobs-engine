@@ -1,9 +1,9 @@
-use std::{collections::HashMap, sync::Arc};
+use std::collections::HashMap;
 
 use gobs_core::memory::index_pool::IndexPool;
-use gobs_vulkan::{DescriptorStage, DescriptorType};
-
-use crate::{BindResource, BindingGroupLayout, BindingGroupType, Handle};
+use gobs_render_hal::{
+    BindResource, BindingGroupLayout, BindingGroupType, DescriptorStage, DescriptorType, Handle,
+};
 
 pub struct TextureRegistry {
     textures: Vec<Option<Handle>>,
@@ -15,6 +15,7 @@ pub struct TextureRegistry {
 pub(crate) const SAMPLER_BINDING: usize = 0;
 pub(crate) const TEXTURES_BINDING: usize = 1;
 
+#[allow(unused)]
 impl TextureRegistry {
     pub fn new(size: usize, sampler: Handle) -> Self {
         let textures = (0..size).map(|_| None).collect();

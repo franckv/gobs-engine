@@ -1,29 +1,15 @@
-use std::ptr;
-use std::sync::Arc;
+use std::{ptr, sync::Arc};
 
 use ash::vk;
-use serde::{Deserialize, Serialize};
 
 use gobs_core::logger;
+use gobs_render_hal::{DescriptorStage, DescriptorType};
 
-use crate::device::Device;
+use crate::{IntoVk, device::Device};
 
-// TODO: rename to BindingType
-#[derive(Copy, Clone, Debug, Serialize, Deserialize, Eq, PartialEq, Hash)]
-pub enum DescriptorType {
-    Uniform,
-    UniformDynamic,
-    ImageSampler,
-    StorageImage,
-    Sampler,
-    SampledImage,
-    StorageBuffer,
-    StorageBufferDynamic,
-}
-
-impl From<DescriptorType> for vk::DescriptorType {
-    fn from(val: DescriptorType) -> Self {
-        match val {
+impl IntoVk<vk::DescriptorType> for DescriptorType {
+    fn into_vk(self) -> vk::DescriptorType {
+        match self {
             DescriptorType::Uniform => vk::DescriptorType::UNIFORM_BUFFER,
             DescriptorType::UniformDynamic => vk::DescriptorType::UNIFORM_BUFFER_DYNAMIC,
             DescriptorType::ImageSampler => vk::DescriptorType::COMBINED_IMAGE_SAMPLER,
@@ -36,18 +22,9 @@ impl From<DescriptorType> for vk::DescriptorType {
     }
 }
 
-// TODO: rename to BindingStage
-#[derive(Copy, Clone, Debug, Serialize, Deserialize, Eq, PartialEq, Hash)]
-pub enum DescriptorStage {
-    Compute,
-    Vertex,
-    Fragment,
-    All,
-}
-
-impl From<DescriptorStage> for vk::ShaderStageFlags {
-    fn from(val: DescriptorStage) -> Self {
-        match val {
+impl IntoVk<vk::ShaderStageFlags> for DescriptorStage {
+    fn into_vk(self) -> vk::ShaderStageFlags {
+        match self {
             DescriptorStage::Compute => vk::ShaderStageFlags::COMPUTE,
             DescriptorStage::Vertex => vk::ShaderStageFlags::VERTEX,
             DescriptorStage::Fragment => vk::ShaderStageFlags::FRAGMENT,
@@ -118,10 +95,10 @@ impl DescriptorSetLayout {
             .map(|binding| {
                 let b = vk::DescriptorSetLayoutBinding {
                     binding: idx,
-                    descriptor_type: binding.ty.into(),
+                    descriptor_type: binding.ty.into_vk(),
                     descriptor_count: binding.count,
                     p_immutable_samplers: ptr::null(),
-                    stage_flags: binding.stage.into(),
+                    stage_flags: binding.stage.into_vk(),
                     _marker: std::marker::PhantomData,
                 };
                 idx += binding.count;

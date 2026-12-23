@@ -1,36 +1,21 @@
 use std::sync::Arc;
 
 use ash::vk;
-use serde::{Deserialize, Serialize};
 
 use gobs_core::ImageFormat;
+use gobs_render_hal::{
+    BlendMode, CompareOp, CullMode, DynamicStateElem, FrontFace, PolygonMode, Rect2D, Viewport,
+};
 
-use crate::images::VkFormat;
-use crate::pipelines::{Pipeline, PipelineLayout, Rect2D, Shader, ShaderStage, VertexLayout};
-use crate::{Wrap, device::Device};
+use crate::{
+    IntoVk, Wrap,
+    device::Device,
+    images::VkFormat,
+    pipelines::{Pipeline, PipelineLayout, Shader, ShaderStage, VertexLayout},
+};
 
-pub struct Viewport {
-    x: f32,
-    y: f32,
-    width: f32,
-    height: f32,
-    min_depth: f32,
-    max_depth: f32,
-}
-
-impl Viewport {
-    pub fn new(x: f32, y: f32, width: f32, height: f32) -> Self {
-        Viewport {
-            x,
-            y,
-            width,
-            height,
-            min_depth: 0.,
-            max_depth: 1.,
-        }
-    }
-
-    fn raw(&self) -> vk::Viewport {
+impl IntoVk<vk::Viewport> for Viewport {
+    fn into_vk(self) -> vk::Viewport {
         vk::Viewport {
             x: self.x,
             y: self.y,
@@ -52,11 +37,11 @@ impl ViewportState {
         ViewportState {
             viewports: viewports
                 .iter()
-                .map(|v| v.raw())
+                .map(|v| v.into_vk())
                 .collect::<Vec<vk::Viewport>>(),
             scissors: scissors
                 .iter()
-                .map(|s| s.raw())
+                .map(|s| s.into_vk())
                 .collect::<Vec<vk::Rect2D>>(),
         }
     }
@@ -69,13 +54,8 @@ impl ViewportState {
     }
 }
 
-pub enum DynamicStateElem {
-    Viewport,
-    Scissor,
-}
-
-impl DynamicStateElem {
-    fn raw(&self) -> vk::DynamicState {
+impl IntoVk<vk::DynamicState> for DynamicStateElem {
+    fn into_vk(self) -> vk::DynamicState {
         match self {
             DynamicStateElem::Viewport => vk::DynamicState::VIEWPORT,
             DynamicStateElem::Scissor => vk::DynamicState::SCISSOR,
@@ -92,7 +72,7 @@ impl DynamicStates {
         DynamicStates {
             dynamic_states: states
                 .iter()
-                .map(|s| s.raw())
+                .map(|s| s.into_vk())
                 .collect::<Vec<vk::DynamicState>>(),
         }
     }
@@ -137,17 +117,9 @@ impl InputAssemblyState {
     }
 }
 
-#[derive(Clone, Copy, Debug, Serialize, Deserialize, Default)]
-pub enum PolygonMode {
-    #[default]
-    Fill,
-    Line,
-    Point,
-}
-
-impl From<PolygonMode> for vk::PolygonMode {
-    fn from(val: PolygonMode) -> Self {
-        match val {
+impl IntoVk<vk::PolygonMode> for PolygonMode {
+    fn into_vk(self) -> vk::PolygonMode {
+        match self {
             PolygonMode::Fill => vk::PolygonMode::FILL,
             PolygonMode::Line => vk::PolygonMode::LINE,
             PolygonMode::Point => vk::PolygonMode::POINT,
@@ -155,34 +127,18 @@ impl From<PolygonMode> for vk::PolygonMode {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize)]
-pub enum FrontFace {
-    CW,
-    #[default]
-    CCW,
-}
-
-impl From<FrontFace> for vk::FrontFace {
-    fn from(val: FrontFace) -> Self {
-        match val {
+impl IntoVk<vk::FrontFace> for FrontFace {
+    fn into_vk(self) -> vk::FrontFace {
+        match self {
             FrontFace::CW => vk::FrontFace::CLOCKWISE,
             FrontFace::CCW => vk::FrontFace::COUNTER_CLOCKWISE,
         }
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize)]
-pub enum CullMode {
-    None,
-    Front,
-    #[default]
-    Back,
-    FrontBack,
-}
-
-impl From<CullMode> for vk::CullModeFlags {
-    fn from(val: CullMode) -> Self {
-        match val {
+impl IntoVk<vk::CullModeFlags> for CullMode {
+    fn into_vk(self) -> vk::CullModeFlags {
+        match self {
             CullMode::None => vk::CullModeFlags::NONE,
             CullMode::Front => vk::CullModeFlags::FRONT,
             CullMode::Back => vk::CullModeFlags::BACK,
@@ -209,9 +165,9 @@ impl RasterizationState {
     fn info(&'_ self) -> vk::PipelineRasterizationStateCreateInfo<'_> {
         vk::PipelineRasterizationStateCreateInfo::default()
             .line_width(1.)
-            .front_face(self.front_face.into())
-            .cull_mode(self.cull_mode.into())
-            .polygon_mode(self.polygon_mode.into())
+            .front_face(self.front_face.into_vk())
+            .cull_mode(self.cull_mode.into_vk())
+            .polygon_mode(self.polygon_mode.into_vk())
     }
 }
 
@@ -254,22 +210,9 @@ impl StencilOpState {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize)]
-pub enum CompareOp {
-    #[default]
-    Never,
-    Less,
-    Equal,
-    LessEqual,
-    Greater,
-    GreaterEqual,
-    NotEqual,
-    Always,
-}
-
-impl From<CompareOp> for vk::CompareOp {
-    fn from(val: CompareOp) -> Self {
-        match val {
+impl IntoVk<vk::CompareOp> for CompareOp {
+    fn into_vk(self) -> vk::CompareOp {
+        match self {
             CompareOp::Never => vk::CompareOp::NEVER,
             CompareOp::Less => vk::CompareOp::LESS,
             CompareOp::Equal => vk::CompareOp::EQUAL,
@@ -301,21 +244,12 @@ impl DepthStencilState {
         vk::PipelineDepthStencilStateCreateInfo::default()
             .depth_test_enable(self.test_enable)
             .depth_write_enable(self.write_enable)
-            .depth_compare_op(self.compare.into())
+            .depth_compare_op(self.compare.into_vk())
             .depth_bounds_test_enable(false)
             .stencil_test_enable(false)
             .min_depth_bounds(0.)
             .max_depth_bounds(1.)
     }
-}
-
-#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq)]
-pub enum BlendMode {
-    #[default]
-    None,
-    Additive,
-    Alpha,
-    Premultiplied,
 }
 
 struct ColorBlendAttachmentState {
@@ -453,9 +387,10 @@ pub struct GraphicsPipelineBuilder {
     primitive_topology: PrimitiveTopology,
 }
 
+#[allow(unused)]
 impl GraphicsPipelineBuilder {
     pub(crate) fn new(label: &str, device: Arc<Device>) -> Self {
-        GraphicsPipelineBuilder {
+        Self {
             label: label.to_string(),
             device: Some(device),
             ..Default::default()

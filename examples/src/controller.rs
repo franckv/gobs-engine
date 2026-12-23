@@ -1,9 +1,11 @@
 use std::f32::consts::FRAC_PI_2;
 
-use gobs::core::{ConfigReader, Input, Key, MouseButton, Transform, config, logger};
-use gobs::game::GobsContext;
-use gobs::graphics::{Camera, ProjectionMode};
-use gobs::render::RenderConfig;
+use gobs::{
+    core::{ConfigReader, Input, Key, MouseButton, Transform, config, logger},
+    game::GobsContext,
+    graphics::{Camera, ProjectionMode},
+    render::RenderConfig,
+};
 
 const SAFE_FRAC_PI_2: f32 = FRAC_PI_2 - 0.0001;
 

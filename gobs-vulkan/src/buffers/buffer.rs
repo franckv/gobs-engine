@@ -1,5 +1,4 @@
-use std::fmt::Debug;
-use std::sync::Arc;
+use std::{fmt::Debug, sync::Arc};
 
 use ash::vk::{self, Handle};
 use bytemuck::Pod;
@@ -7,79 +6,66 @@ use gpu_allocator::MemoryLocation;
 use parking_lot::RwLock;
 
 use gobs_core::logger;
+use gobs_render_hal::BufferType;
 
-use crate::alloc::Allocator;
-use crate::device::Device;
-use crate::memory::Memory;
-use crate::{Wrap, debug};
+use crate::{IntoVk, Wrap, alloc::Allocator, debug, device::Device, memory::Memory};
 
-#[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
-pub enum BufferUsage {
-    Staging,
-    StagingDst,
-    Vertex,
-    Instance,
-    Index,
-    Uniform,
-    Storage,
-}
-
-impl From<BufferUsage> for vk::MemoryPropertyFlags {
-    fn from(val: BufferUsage) -> Self {
-        match val {
-            BufferUsage::Staging => {
+impl IntoVk<vk::MemoryPropertyFlags> for BufferType {
+    fn into_vk(self) -> vk::MemoryPropertyFlags {
+        match self {
+            BufferType::Staging => {
                 vk::MemoryPropertyFlags::HOST_VISIBLE | vk::MemoryPropertyFlags::HOST_COHERENT
             }
-            BufferUsage::StagingDst => {
+            BufferType::StagingDst => {
                 vk::MemoryPropertyFlags::HOST_VISIBLE | vk::MemoryPropertyFlags::HOST_COHERENT
             }
-            BufferUsage::Vertex => vk::MemoryPropertyFlags::DEVICE_LOCAL,
-            BufferUsage::Instance => {
+            BufferType::Vertex => vk::MemoryPropertyFlags::DEVICE_LOCAL,
+            BufferType::Instance => {
                 vk::MemoryPropertyFlags::HOST_VISIBLE | vk::MemoryPropertyFlags::HOST_COHERENT
             }
-            BufferUsage::Index => vk::MemoryPropertyFlags::DEVICE_LOCAL,
-            BufferUsage::Uniform => {
+            BufferType::Index => vk::MemoryPropertyFlags::DEVICE_LOCAL,
+            BufferType::Uniform => {
                 vk::MemoryPropertyFlags::HOST_VISIBLE | vk::MemoryPropertyFlags::HOST_COHERENT
             }
-            BufferUsage::Storage => {
+            BufferType::Storage => {
                 vk::MemoryPropertyFlags::HOST_VISIBLE | vk::MemoryPropertyFlags::HOST_COHERENT
             }
         }
     }
 }
 
-impl From<BufferUsage> for MemoryLocation {
-    fn from(val: BufferUsage) -> Self {
-        match val {
-            BufferUsage::Staging => MemoryLocation::CpuToGpu,
-            BufferUsage::StagingDst => MemoryLocation::GpuToCpu,
-            BufferUsage::Vertex => MemoryLocation::GpuOnly,
-            BufferUsage::Instance => MemoryLocation::CpuToGpu,
-            BufferUsage::Index => MemoryLocation::GpuOnly,
-            BufferUsage::Uniform => MemoryLocation::CpuToGpu,
-            BufferUsage::Storage => MemoryLocation::CpuToGpu,
+impl IntoVk<MemoryLocation> for BufferType {
+    fn into_vk(self) -> MemoryLocation {
+        match self {
+            BufferType::Staging => MemoryLocation::CpuToGpu,
+            BufferType::StagingDst => MemoryLocation::GpuToCpu,
+            BufferType::Vertex => MemoryLocation::GpuOnly,
+            BufferType::Instance => MemoryLocation::CpuToGpu,
+            BufferType::Index => MemoryLocation::GpuOnly,
+            BufferType::Uniform => MemoryLocation::CpuToGpu,
+            BufferType::Storage => MemoryLocation::CpuToGpu,
         }
     }
 }
 
-impl From<BufferUsage> for vk::BufferUsageFlags {
-    fn from(val: BufferUsage) -> Self {
-        match val {
-            BufferUsage::Staging => vk::BufferUsageFlags::TRANSFER_SRC,
-            BufferUsage::StagingDst => vk::BufferUsageFlags::TRANSFER_DST,
-            BufferUsage::Vertex => {
+impl IntoVk<vk::BufferUsageFlags> for BufferType {
+    fn into_vk(self) -> vk::BufferUsageFlags {
+        match self {
+            BufferType::Staging => vk::BufferUsageFlags::TRANSFER_SRC,
+            BufferType::StagingDst => vk::BufferUsageFlags::TRANSFER_DST,
+            BufferType::Vertex => {
                 vk::BufferUsageFlags::TRANSFER_DST
                     | vk::BufferUsageFlags::VERTEX_BUFFER
                     | vk::BufferUsageFlags::SHADER_DEVICE_ADDRESS
             }
-            BufferUsage::Instance => {
+            BufferType::Instance => {
                 vk::BufferUsageFlags::VERTEX_BUFFER | vk::BufferUsageFlags::SHADER_DEVICE_ADDRESS
             }
-            BufferUsage::Index => {
+            BufferType::Index => {
                 vk::BufferUsageFlags::TRANSFER_DST | vk::BufferUsageFlags::INDEX_BUFFER
             }
-            BufferUsage::Uniform => vk::BufferUsageFlags::UNIFORM_BUFFER,
-            BufferUsage::Storage => {
+            BufferType::Uniform => vk::BufferUsageFlags::UNIFORM_BUFFER,
+            BufferType::Storage => {
                 vk::BufferUsageFlags::TRANSFER_DST | vk::BufferUsageFlags::STORAGE_BUFFER
             }
         }
@@ -89,24 +75,26 @@ impl From<BufferUsage> for vk::BufferUsageFlags {
 pub type BufferAddress = vk::DeviceAddress;
 
 /// Data buffer allocated in memory
+#[allow(unused)]
 pub struct Buffer {
     label: String,
     device: Arc<Device>,
     buffer: vk::Buffer,
     memory: RwLock<Memory>,
     pub size: usize,
-    pub usage: BufferUsage,
+    pub usage: BufferType,
 }
 
+#[allow(unused)]
 impl Buffer {
     pub fn new(
         label: &str,
         size: usize,
-        usage: BufferUsage,
+        usage: BufferType,
         device: Arc<Device>,
         allocator: Arc<Allocator>,
     ) -> Self {
-        let usage_flags = usage.into();
+        let usage_flags = usage.into_vk();
 
         let buffer_info = vk::BufferCreateInfo::default()
             .size(size as u64)
@@ -156,7 +144,7 @@ impl Buffer {
     }
 
     fn is_host_writable(&self) -> bool {
-        let flags: vk::MemoryPropertyFlags = self.usage.into();
+        let flags: vk::MemoryPropertyFlags = self.usage.into_vk();
 
         flags.contains(vk::MemoryPropertyFlags::HOST_VISIBLE)
     }

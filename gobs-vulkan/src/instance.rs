@@ -1,15 +1,18 @@
-use std::borrow::Cow;
-use std::cmp::Ordering;
-use std::ffi::{CStr, CString};
-use std::sync::Arc;
+use std::{
+    borrow::Cow,
+    cmp::Ordering,
+    ffi::{CStr, CString},
+    sync::Arc,
+};
 
 use ash::{ext::debug_utils, khr::surface, vk};
-use gobs_core::logger;
 use raw_window_handle::HasDisplayHandle;
 use winit::window::Window;
 
-use crate::error::VulkanError;
+use gobs_core::logger;
+
 use crate::{
+    error::VulkanError,
     feature::Features,
     physical::{PhysicalDevice, PhysicalDeviceType},
     surface::Surface,

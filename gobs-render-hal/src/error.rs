@@ -1,9 +1,9 @@
-use thiserror::Error;
+use std::error::Error as StdError;
 
-use gobs_vulkan::error::VulkanError;
+use thiserror::Error;
 
 #[derive(Debug, Error)]
 pub enum RenderBackendError {
-    #[error("vulkan error")]
-    VulkanBackendError(#[from] VulkanError),
+    #[error("backend error")]
+    BackendError(#[source] Box<dyn StdError + Send + Sync>),
 }

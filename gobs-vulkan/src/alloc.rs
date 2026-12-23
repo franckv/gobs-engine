@@ -4,8 +4,9 @@ use ash::vk::{self, Handle};
 use gpu_allocator::{AllocatorDebugSettings, MemoryLocation, vulkan};
 
 use gobs_core::logger;
+use gobs_render_hal::BufferType;
 
-use crate::{Wrap, buffers::BufferUsage, device::Device, memory::Memory};
+use crate::{IntoVk as _, Wrap, device::Device, memory::Memory};
 
 pub struct Allocator {
     pub allocator: Mutex<vulkan::Allocator>,
@@ -38,7 +39,7 @@ impl Allocator {
 
     pub fn allocate_buffer(
         self: Arc<Self>,
-        usage: BufferUsage,
+        usage: BufferType,
         buffer: vk::Buffer,
         label: &str,
     ) -> Memory {
@@ -52,7 +53,7 @@ impl Allocator {
             .allocate(&vulkan::AllocationCreateDesc {
                 name: label,
                 requirements: mem_req,
-                location: usage.into(),
+                location: usage.into_vk(),
                 linear: true,
                 allocation_scheme: vulkan::AllocationScheme::GpuAllocatorManaged,
             })

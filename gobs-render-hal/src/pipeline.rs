@@ -1,12 +1,105 @@
 use std::{path::Path, sync::Arc};
 
+use serde::{Deserialize, Serialize};
+
 use gobs_core::ImageFormat;
 use gobs_graphics::VertexAttribute;
 
-use crate::{
-    BlendMode, CompareOp, CullMode, DynamicStateElem, FrontFace, Handle, ObjectDataLayout,
-    PolygonMode, Rect2D, RenderHAL, Viewport, bindings::BindingGroupLayout,
-};
+use crate::{Handle, ObjectDataLayout, RenderHAL, bindings::BindingGroupLayout};
+
+#[derive(Clone, Copy)]
+pub struct Viewport {
+    pub x: f32,
+    pub y: f32,
+    pub width: f32,
+    pub height: f32,
+    pub min_depth: f32,
+    pub max_depth: f32,
+}
+
+impl Viewport {
+    pub fn new(x: f32, y: f32, width: f32, height: f32) -> Self {
+        Viewport {
+            x,
+            y,
+            width,
+            height,
+            min_depth: 0.,
+            max_depth: 1.,
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+pub struct Rect2D {
+    pub x: i32,
+    pub y: i32,
+    pub width: u32,
+    pub height: u32,
+}
+
+impl Rect2D {
+    pub fn new(x: i32, y: i32, width: u32, height: u32) -> Self {
+        Rect2D {
+            x,
+            y,
+            width,
+            height,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, Default)]
+pub enum PolygonMode {
+    #[default]
+    Fill,
+    Line,
+    Point,
+}
+
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq)]
+pub enum BlendMode {
+    #[default]
+    None,
+    Additive,
+    Alpha,
+    Premultiplied,
+}
+
+#[derive(Clone, Copy)]
+pub enum DynamicStateElem {
+    Viewport,
+    Scissor,
+}
+
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize)]
+pub enum CompareOp {
+    #[default]
+    Never,
+    Less,
+    Equal,
+    LessEqual,
+    Greater,
+    GreaterEqual,
+    NotEqual,
+    Always,
+}
+
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize)]
+pub enum CullMode {
+    None,
+    Front,
+    #[default]
+    Back,
+    FrontBack,
+}
+
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize)]
+pub enum FrontFace {
+    CW,
+    #[default]
+    CCW,
+}
 
 pub trait ComputePipelineBuilder {
     fn shader(self: Box<Self>, filename: &Path, entry: &str) -> Box<dyn ComputePipelineBuilder>;

@@ -4,15 +4,14 @@ use ash::vk;
 
 use gobs_core::{ImageFormat, logger};
 
-use crate::Wrap;
-use crate::device::Device;
-use crate::images::VkFormat;
+use crate::{Wrap, device::Device, images::VkFormat};
 
 pub struct RenderPass {
     device: Arc<Device>,
     renderpass: vk::RenderPass,
 }
 
+#[allow(unused)]
 impl RenderPass {
     pub fn new(device: Arc<Device>, format: ImageFormat, depth_format: ImageFormat) -> Arc<Self> {
         let color_attach = vk::AttachmentDescription::default()

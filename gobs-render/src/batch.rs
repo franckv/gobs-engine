@@ -295,9 +295,10 @@ mod tests {
         utils::timer::Timer,
     };
     use gobs_graphics::Shapes;
-    use gobs_render_hal::{GfxContext, RenderHalConfig, create_hal};
+    use gobs_render_hal::{GfxContext, RenderHalConfig};
     use gobs_render_material::RenderFlags;
     use gobs_resource::{SharedResourceManager, resource_manager_service};
+    use gobs_vulkan::hal::VulkanHAL;
 
     use crate::{
         Mesh, MeshLoader, RenderBatch, RenderConfig, RenderMeshBuilder, RenderModelBuilder,
@@ -323,7 +324,7 @@ mod tests {
         config.register::<RenderHalConfig>();
         config_service().init_local(config);
 
-        let mut ctx = create_hal("test", None, false);
+        let mut ctx = VulkanHAL::create_hal("test", None, false);
 
         let resource_manager = SharedResourceManager::new(ctx.frames_in_flight());
 

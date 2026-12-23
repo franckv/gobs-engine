@@ -202,10 +202,11 @@ impl GraphConfig {
 mod tests {
     use std::collections::HashMap;
 
-    use gobs_core::{ConfigWriter as _, GobsConfig, ImageExtent2D, config_service};
-    use gobs_render_hal::RenderHalConfig;
     use tracing::Level;
     use tracing_subscriber::{FmtSubscriber, fmt::format::FmtSpan};
+
+    use gobs_core::{ConfigWriter as _, GobsConfig, ImageExtent2D, config_service};
+    use gobs_render_hal::RenderHalConfig;
 
     use crate::{
         GraphConfig,

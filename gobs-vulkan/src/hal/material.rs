@@ -3,9 +3,9 @@ use gobs_core::memory::{
     index_pool::IndexPool,
     slab::{SlabAllocation, SlabAllocator},
 };
-use gobs_vulkan::{DescriptorStage, DescriptorType};
-
-use crate::{BindResource, BindingGroupLayout, BindingGroupType, BufferType, Handle, RenderHAL};
+use gobs_render_hal::{
+    BindResource, BindingGroupLayout, BindingGroupType, DescriptorStage, DescriptorType, Handle,
+};
 
 pub struct MaterialRegistry {
     materials: Vec<Option<SlabAllocation>>,
@@ -15,6 +15,7 @@ pub struct MaterialRegistry {
     material_size: usize,
 }
 
+#[allow(unused)]
 impl MaterialRegistry {
     pub fn new(buffer: Handle, material_size: usize, capacity: usize) -> Self {
         let materials = (0..capacity).map(|_| None).collect();

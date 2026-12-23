@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
-use gobs_vulkan::{
-    Device,
+use crate::{
+    device::Device,
     query::{QueryPool, QueryType},
 };
 

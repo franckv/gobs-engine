@@ -1,4 +1,3 @@
-use std;
 use std::sync::Arc;
 
 use ash::vk;
@@ -7,14 +6,16 @@ use winit::window::Window;
 
 use gobs_core::{ImageExtent2D, ImageFormat, logger};
 
-use crate::Wrap;
-use crate::device::Device;
-use crate::error::VulkanError;
-use crate::images::{ColorSpace, VkFormat};
-use crate::instance::Instance;
-use crate::physical::PhysicalDevice;
-use crate::queue::QueueFamily;
-use crate::swapchain::PresentationMode;
+use crate::{
+    Wrap,
+    device::Device,
+    error::VulkanError,
+    images::{ColorSpace, VkFormat},
+    instance::Instance,
+    physical::PhysicalDevice,
+    queue::QueueFamily,
+    swapchain::PresentationMode,
+};
 
 #[derive(Copy, Clone, Debug)]
 pub struct SurfaceFormat {
@@ -35,6 +36,7 @@ pub struct Surface {
     surface: vk::SurfaceKHR,
 }
 
+#[allow(unused)]
 impl Surface {
     pub fn new(instance: Arc<Instance>, window: Window) -> Result<Self, VulkanError> {
         let surface = unsafe {

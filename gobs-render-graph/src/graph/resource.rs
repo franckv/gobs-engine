@@ -1,8 +1,7 @@
 use std::collections::HashMap;
 
-use gobs_render_hal::{GfxContext, Handle, ImageUsage, RenderHAL};
-
 use gobs_core::{ImageExtent2D, ImageFormat};
+use gobs_render_hal::{GfxContext, Handle, ImageUsage, RenderHAL};
 
 pub struct GraphResourceManager {
     pub resources: HashMap<String, Handle>,

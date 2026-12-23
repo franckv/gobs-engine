@@ -4,11 +4,7 @@ use ash::vk;
 
 use gobs_core::logger;
 
-use crate::Wrap;
-use crate::feature::Features;
-use crate::instance::Instance;
-use crate::queue::QueueFamily;
-use crate::surface::Surface;
+use crate::{Wrap, feature::Features, instance::Instance, queue::QueueFamily, surface::Surface};
 
 #[derive(Debug, PartialEq)]
 pub enum PhysicalDeviceType {

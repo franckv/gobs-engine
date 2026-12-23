@@ -19,8 +19,8 @@ use gobs_render::{
     MeshLoader, Pipeline, PipelineLoader, RenderBuilder, RenderConfig, RenderError,
     RenderHalConfig, RenderType, Renderer, Snapshot, SnapshotDelta, Texture, TextureLoader,
 };
-use gobs_render_hal::create_hal;
 use gobs_resource::{SharedResourceManager, resource_manager, resource_manager_service};
+use gobs_vulkan::hal::VulkanHAL;
 
 use crate::{AppError, config::GameConfig, context::GobsContext};
 
@@ -166,7 +166,8 @@ where
 
         config_service().init(self.config.clone());
 
-        let mut gfx = create_hal(&self.title, window, validation_enabled);
+        // TODO: hide HAL implementation behind feature
+        let mut gfx = VulkanHAL::create_hal(&self.title, window, validation_enabled);
 
         let resource_manager = Self::build_resource_manager(gfx.as_mut());
         resource_manager_service().init(resource_manager);

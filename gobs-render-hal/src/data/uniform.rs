@@ -118,11 +118,11 @@ impl UniformLayout {
 
 #[cfg(test)]
 mod tests {
-    use glam::Vec3;
-    use glam::{Mat4, Vec4};
-    use gobs_graphics::{AlignMode, Attribute, AttributeData};
+    use glam::{Mat4, Vec3, Vec4};
     use tracing::Level;
     use tracing_subscriber::{FmtSubscriber, fmt::format::FmtSpan};
+
+    use gobs_graphics::{AlignMode, Attribute, AttributeData};
 
     use crate::data::uniform::UniformLayout;
 

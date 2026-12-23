@@ -4,8 +4,7 @@ use ash::vk;
 
 use gobs_core::logger;
 
-use crate::device::Device;
-use crate::{Wrap, debug};
+use crate::{Wrap, debug, device::Device};
 
 pub struct Semaphore {
     device: Arc<Device>,

@@ -1,48 +1,46 @@
-use std::{io::pipe, sync::Arc};
+use std::sync::Arc;
 
 use gobs_core::{ImageExtent2D, logger};
-use gobs_vulkan::{self as vk, descriptor::DescriptorSetUpdates};
+use gobs_render_hal::{
+    self as hal, Barrier, BarrierTarget, BindResource, BindingGroupLayout, CommandQueueType,
+    Handle, ImageLayout, RenderHAL, UniformData as _,
+};
 
 use crate::{
-    Barrier, BindResource, BindingGroupLayout, CommandQueueType, Handle, ImageLayout, RenderHAL,
-    UniformData as _,
-    backend::{
-        VulkanHAL, VulkanHALExt,
-        vulkan::{
-            bindings::BindingRegistry,
-            pipeline::{self, VkPipeline},
-            registry::ResourcesRegistry,
-            stats::GpuStats,
-        },
+    command::{CommandBuffer, CommandPool},
+    device::Device,
+    hal::{
+        VulkanHALExt as _, bindings::BindingRegistry, pipeline::VkPipeline,
+        registry::ResourcesRegistry,
     },
-    barrier::BarrierTarget,
-    bindings::BindingLifetime,
-    command::CommandBuffer,
+    pipelines::PipelineStage,
+    queue::Queue,
+    sync::Fence,
 };
 
 pub struct VkCommandBuffer {
-    pub(crate) command: vk::CommandBuffer,
+    pub(crate) command: CommandBuffer,
     pub frame_number: usize,
-    pub fence: vk::sync::Fence,
+    pub fence: Fence,
     vertex_buffer_slot: usize,
 }
 
 impl VkCommandBuffer {
-    pub fn new(device: Arc<vk::Device>, name: &str, queue: Arc<vk::Queue>) -> Self {
-        let command_pool = vk::CommandPool::new(device.clone(), &queue.family);
+    pub fn new(device: Arc<Device>, name: &str, queue: Arc<Queue>) -> Self {
+        let command_pool = CommandPool::new(device.clone(), &queue.family);
 
-        let command = vk::CommandBuffer::new(device.clone(), queue, command_pool, name);
+        let command = CommandBuffer::new(device.clone(), queue, command_pool, name);
 
-        VkCommandBuffer {
+        Self {
             command,
             frame_number: 0,
-            fence: vk::sync::Fence::new(device.clone(), true, "Command buffer"),
+            fence: Fence::new(device.clone(), true, "Command buffer"),
             vertex_buffer_slot: 0,
         }
     }
 }
 
-impl CommandBuffer for VkCommandBuffer {
+impl hal::CommandBuffer for VkCommandBuffer {
     fn begin(&mut self, frame_number: usize) {
         self.command.begin();
         self.frame_number = frame_number;
@@ -196,7 +194,7 @@ impl CommandBuffer for VkCommandBuffer {
         pipeline: Handle,
         resource: &BindResource,
     ) {
-        let mut hal = hal.get_mut();
+        let hal = hal.get_mut();
 
         let frame_id = hal.frame_id(self.frame_number);
 
@@ -243,7 +241,7 @@ impl CommandBuffer for VkCommandBuffer {
     }
 
     fn push_constants(&mut self, hal: &dyn RenderHAL, pipeline: Handle, constants: &[u8]) {
-        let mut hal = hal.get();
+        let hal = hal.get();
 
         let pipeline = &hal.registry.pipelines.get(pipeline).unwrap();
 
@@ -272,7 +270,7 @@ impl CommandBuffer for VkCommandBuffer {
         self.vertex_buffer_slot = 0;
     }
 
-    fn run_immediate(&mut self, label: &str, callback: &dyn Fn(&dyn CommandBuffer)) {
+    fn run_immediate(&mut self, label: &str, callback: &dyn Fn(&dyn hal::CommandBuffer)) {
         self.reset();
 
         self.command.begin();
@@ -285,7 +283,11 @@ impl CommandBuffer for VkCommandBuffer {
         self.wait();
     }
 
-    fn run_immediate_mut(&mut self, label: &str, callback: &mut dyn FnMut(&mut dyn CommandBuffer)) {
+    fn run_immediate_mut(
+        &mut self,
+        label: &str,
+        callback: &mut dyn FnMut(&mut dyn hal::CommandBuffer),
+    ) {
         self.reset();
 
         self.command.begin();
@@ -324,7 +326,7 @@ impl CommandBuffer for VkCommandBuffer {
     }
 
     fn set_image_barrier(&mut self, hal: &mut dyn RenderHAL, barrier: &Barrier, image: Handle) {
-        let mut hal = hal.get_mut();
+        let hal = hal.get_mut();
 
         match barrier.target {
             BarrierTarget::Global => todo!(),
@@ -367,7 +369,7 @@ impl CommandBuffer for VkCommandBuffer {
         image: Handle,
         layout: ImageLayout,
     ) {
-        let mut hal = hal.get_mut();
+        let hal = hal.get_mut();
 
         let image = hal.registry.images.get_mut(image).unwrap();
 
@@ -375,7 +377,7 @@ impl CommandBuffer for VkCommandBuffer {
     }
 
     fn reset_gpu_stats(&mut self, hal: &mut dyn RenderHAL, stats: Handle) {
-        let mut hal = hal.get_mut();
+        let hal = hal.get_mut();
 
         let stats = hal.registry.stats.get(stats).unwrap();
 
@@ -383,34 +385,28 @@ impl CommandBuffer for VkCommandBuffer {
     }
 
     fn begin_gpu_stats(&mut self, hal: &mut dyn RenderHAL, stats: Handle) {
-        let mut hal = hal.get_mut();
+        let hal = hal.get_mut();
 
         let stats = hal.registry.stats.get(stats).unwrap();
 
-        self.command.write_timestamp(
-            &stats.query_pool,
-            vk::pipelines::PipelineStage::TopOfPipe,
-            0,
-        );
+        self.command
+            .write_timestamp(&stats.query_pool, PipelineStage::TopOfPipe, 0);
     }
 
     fn end_gpu_stats(&mut self, hal: &mut dyn RenderHAL, stats: Handle) {
-        let mut hal = hal.get_mut();
+        let hal = hal.get_mut();
 
         let stats = hal.registry.stats.get(stats).unwrap();
 
-        self.command.write_timestamp(
-            &stats.query_pool,
-            vk::pipelines::PipelineStage::BottomOfPipe,
-            1,
-        );
+        self.command
+            .write_timestamp(&stats.query_pool, PipelineStage::BottomOfPipe, 1);
     }
 }
 
 impl VkCommandBuffer {
     fn bind_resource_internal(
         &mut self,
-        device: Arc<vk::Device>,
+        device: Arc<Device>,
         registry: &ResourcesRegistry,
         bindings: &mut BindingRegistry,
         pipeline: Handle,

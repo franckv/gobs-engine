@@ -4,9 +4,7 @@ use ash::vk;
 
 use gobs_core::logger;
 
-use crate::Wrap;
-use crate::device::Device;
-use crate::queue::QueueFamily;
+use crate::{Wrap, device::Device, queue::QueueFamily};
 
 /// Used to allocate new CommandBuffers
 pub struct CommandPool {
@@ -34,6 +32,7 @@ impl Wrap<vk::CommandPool> for CommandPool {
         self.pool
     }
 }
+
 impl Drop for CommandPool {
     fn drop(&mut self) {
         tracing::debug!(target: logger::MEMORY, "Drop command pool");

@@ -7,7 +7,7 @@ use std::{
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::{DescriptorStage, DescriptorType, Handle};
+use crate::Handle;
 
 pub type BindingId = Uuid;
 
@@ -211,6 +211,28 @@ impl BindingGroupType {
             _ => BindingLifetime::PerFrame,
         }
     }
+}
+
+// TODO: rename to BindingType
+#[derive(Copy, Clone, Debug, Serialize, Deserialize, Eq, PartialEq, Hash)]
+pub enum DescriptorType {
+    Uniform,
+    UniformDynamic,
+    ImageSampler,
+    StorageImage,
+    Sampler,
+    SampledImage,
+    StorageBuffer,
+    StorageBufferDynamic,
+}
+
+// TODO: rename to BindingStage
+#[derive(Copy, Clone, Debug, Serialize, Deserialize, Eq, PartialEq, Hash)]
+pub enum DescriptorStage {
+    Compute,
+    Vertex,
+    Fragment,
+    All,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]

@@ -1,5 +1,4 @@
-use std::fs;
-use std::process::Command;
+use std::{fs, process::Command};
 
 const EXAMPLES_DIR: &str = "examples/src/bin/";
 const NAME: &str = "all";

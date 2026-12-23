@@ -213,15 +213,14 @@ impl PipelinesConfig {
 mod tests {
     use std::collections::HashMap;
 
-    use gobs_graphics::VertexAttribute;
-    use gobs_resource::{SharedResourceManager, resource_manager_service};
     use tracing::Level;
     use tracing_subscriber::{FmtSubscriber, fmt::format::FmtSpan};
 
     use gobs_core::{ConfigWriter as _, GobsConfig, ImageFormat, config_service};
-    use gobs_render_hal::{
-        CompareOp, CullMode, FrontFace, PolygonMode, RenderHalConfig, create_hal,
-    };
+    use gobs_graphics::VertexAttribute;
+    use gobs_render_hal::{CompareOp, CullMode, FrontFace, PolygonMode, RenderHalConfig};
+    use gobs_resource::{SharedResourceManager, resource_manager_service};
+    use gobs_vulkan::hal::VulkanHAL;
 
     use crate::resources::{
         PipelinesConfig,
@@ -245,7 +244,7 @@ mod tests {
         config.register::<RenderHalConfig>();
         config_service().init_local(config);
 
-        let ctx = create_hal("test", None, false);
+        let ctx = VulkanHAL::create_hal("test", None, false);
 
         let resource_manager = SharedResourceManager::new(ctx.frames_in_flight());
         resource_manager_service().init_local(resource_manager);
@@ -264,7 +263,7 @@ mod tests {
         config.register::<RenderHalConfig>();
         config_service().init_local(config);
 
-        let ctx = create_hal("test", None, false);
+        let ctx = VulkanHAL::create_hal("test", None, false);
 
         let resource_manager = SharedResourceManager::new(ctx.frames_in_flight());
         resource_manager_service().init_local(resource_manager);
