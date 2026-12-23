@@ -3,11 +3,11 @@ mod tests {
     use gobs_core::{ConfigWriter as _, GobsConfig, ImageExtent2D, ImageFormat, config_service};
     use gobs_render_hal::{GfxContext, ImageUsage, RenderHalConfig, create_hal};
     use gobs_render_material::{Material, MaterialLoader, Pipeline, PipelineLoader};
-    use gobs_resource::SharedResourceManager;
+    use gobs_resource::{SharedResourceManager, resource_manager_service};
 
     use crate::{MaterialInstance, MaterialInstanceLoader, RenderConfig, Texture, TextureLoader};
 
-    fn setup() -> (Box<GfxContext>, SharedResourceManager) {
+    fn setup() -> Box<GfxContext> {
         let config = GobsConfig::default();
         config.register::<RenderConfig>();
         config.register::<RenderHalConfig>();
@@ -31,13 +31,15 @@ mod tests {
                 .register_resource::<MaterialInstance, GfxContext>(material_instance_loader);
         }
 
-        (ctx, resource_manager)
+        resource_manager_service().init_local(resource_manager);
+
+        ctx
     }
 
     #[test]
     #[cfg_attr(feature = "ci", ignore)]
     fn texture_array_allocation() {
-        let (mut ctx, _resource_manager) = setup();
+        let mut ctx = setup();
 
         let extent = ImageExtent2D::new(4, 4);
 
@@ -64,7 +66,7 @@ mod tests {
     #[test]
     #[cfg_attr(feature = "ci", ignore)]
     fn texture_index_recycling() {
-        let (mut ctx, _resource_manager) = setup();
+        let mut ctx = setup();
 
         let extent = ImageExtent2D::new(4, 4);
 

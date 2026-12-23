@@ -8,7 +8,7 @@ use gobs_render_hal::GfxContext;
 use gobs_render_material::{
     Material, MaterialRenderData, MaterialSystem, Pipeline, RenderFlags, SceneData,
 };
-use gobs_resource::{ResourceError, ResourceHandle, resource_manager};
+use gobs_resource::{ResourceError, ResourceHandle, ResourceManager, resource_manager};
 
 use crate::{
     MaterialInstance, Mesh, RenderMeshBuilder, RenderModelBuilder, Texture, model::Model,
@@ -58,14 +58,18 @@ impl RenderBatch {
     fn get_material(
         &mut self,
         ctx: &mut GfxContext,
+        resource_manager: &mut ResourceManager,
         material_instance_handle: &Option<ResourceHandle<MaterialInstance>>,
     ) -> Result<MaterialRenderData, ResourceError> {
         if let Some(material_instance_handle) = material_instance_handle {
             match self.material_cache.entry(*material_instance_handle) {
                 Entry::Occupied(e) => Ok(e.get().clone()),
                 Entry::Vacant(e) => {
-                    let material =
-                        MaterialSystem::get_material_data(ctx, *material_instance_handle)?;
+                    let material = MaterialSystem::get_material_data(
+                        ctx,
+                        resource_manager,
+                        *material_instance_handle,
+                    )?;
 
                     Ok(e.insert(material).clone())
                 }
@@ -91,8 +95,11 @@ impl RenderBatch {
             self.add_bounds(bounding_box);
         }
 
+        let mut resource_manager = resource_manager().lock();
+
         for (mesh, material_instance_handle) in &model.meshes {
-            let material = self.get_material(ctx, material_instance_handle)?;
+            let material =
+                self.get_material(ctx, &mut resource_manager, material_instance_handle)?;
 
             let render_flags = flags.union(material.material_render_flags);
 
@@ -103,7 +110,6 @@ impl RenderBatch {
             tracing::debug!(target: logger::RENDER, "Add mesh: {} to render list [{:?}]", model.name(), render_flags);
 
             let (vertex_buffer, index_buffer, index_len, vertex_attribute, layer) = {
-                let mut resource_manager = resource_manager().lock();
                 let mesh_data = resource_manager.get_data(ctx, mesh)?;
 
                 (
