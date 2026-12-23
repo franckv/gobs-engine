@@ -9,7 +9,10 @@ use winit::{
 };
 
 use gobs_assets::config::GltfConfig;
-use gobs_core::{ConfigReader, ConfigWriter as _, GobsConfig, Input, logger, utils::timer::Timer};
+use gobs_core::{
+    ConfigReader, ConfigWriter as _, GobsConfig, Input, config, config_service, logger,
+    utils::timer::Timer,
+};
 use gobs_egui::{UIContext, UIRenderer};
 use gobs_render::{
     GfxContext, Material, MaterialInstance, MaterialInstanceLoader, MaterialLoader, Mesh,
@@ -161,19 +164,21 @@ where
 
         tracing::info!(target: logger::INIT, "Running with validation layers: {}", validation_enabled);
 
-        let mut gfx = create_hal(&self.title, window, self.config.clone(), validation_enabled);
+        config_service().init(self.config.clone());
+
+        let mut gfx = create_hal(&self.title, window, validation_enabled);
 
         let resource_manager = Self::build_resource_manager(gfx.as_mut());
         resource_manager_service().init(resource_manager);
 
-        let ui = UIRenderer::new(gfx.get_extent(), self.config.clone());
+        let ui = UIRenderer::new(gfx.get_extent());
 
         let ui_context = UIContext::new(gfx.get_extent());
 
-        let mut context = R::Context::new(&self.title, self.config.clone(), ui_context);
+        let mut context = R::Context::new(&self.title, ui_context);
         context.set_extent(gfx.get_extent());
 
-        let mut renderer = Renderer::new(gfx, self.config.clone());
+        let mut renderer = Renderer::new(gfx);
 
         let mut runnable = R::create_with_gfx(&mut context, renderer.gfx.as_mut())
             .await
@@ -187,7 +192,7 @@ where
         self.renderer = Some(renderer);
         self.ui = Some(ui);
 
-        let tick_rate = self.config.get_float(GameConfig::TickRate);
+        let tick_rate = config().get_float(GameConfig::TickRate);
         assert!(tick_rate > 0.);
         self.dt = 1. / tick_rate;
     }
@@ -228,7 +233,7 @@ where
     }
 
     pub fn default_config() -> GobsConfig {
-        let mut config = GobsConfig::default();
+        let config = GobsConfig::default();
         config.register::<RenderConfig>();
         config.register::<GameConfig>();
         config.register::<RenderHalConfig>();
@@ -389,13 +394,18 @@ where
                 match runnable.render(context, renderer.gfx.as_mut()) {
                     Ok(RenderMode::Bypass) => (),
                     Ok(RenderMode::Engine) => {
-                        let config = context.config();
-
                         let extent = renderer.extent();
 
+                        let (draw_bounds, draw_wire) = {
+                            let config = config().read();
+                            (
+                                config.get_bool(RenderConfig::DrawBounds),
+                                config.get_bool(RenderConfig::DrawWire),
+                            )
+                        };
                         let mut builder = RenderBuilder::new(renderer)
-                            .draw_bounds(config.get_bool(RenderConfig::DrawBounds))
-                            .draw_wire(config.get_bool(RenderConfig::DrawWire));
+                            .draw_bounds(draw_bounds)
+                            .draw_wire(draw_wire);
 
                         if let Err(msg) = builder.add_renderable(ui, RenderType::Ui) {
                             tracing::error!(target: logger::RENDER, "Cannot add ui to render: {}", msg)

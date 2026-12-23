@@ -202,7 +202,7 @@ impl GraphConfig {
 mod tests {
     use std::collections::HashMap;
 
-    use gobs_core::{ConfigWriter as _, GobsConfig, ImageExtent2D};
+    use gobs_core::{ConfigWriter as _, GobsConfig, ImageExtent2D, config_service};
     use gobs_render_hal::RenderHalConfig;
     use tracing::Level;
     use tracing_subscriber::{FmtSubscriber, fmt::format::FmtSpan};
@@ -246,8 +246,9 @@ mod tests {
     fn test_load_pass() {
         setup();
 
-        let mut config = GobsConfig::default();
+        let config = GobsConfig::default();
         config.register::<RenderHalConfig>();
+        config_service().init_local(config);
 
         let default_extent = ImageExtent2D::default();
 

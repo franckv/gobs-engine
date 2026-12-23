@@ -13,7 +13,7 @@ impl AsRef<str> for GltfConfig {
 }
 
 impl ConfigDefault for GltfConfig {
-    fn register_defaults(config: &mut GobsConfig) {
+    fn register_defaults(config: &GobsConfig) {
         config.set_image_format(GltfConfig::TextureFormat, ImageFormat::R8g8b8a8Srgb);
     }
 }

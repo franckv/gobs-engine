@@ -8,7 +8,7 @@ use gltf::{
 };
 
 use gobs_core::{
-    Color, ConfigReader as _, GobsConfig, ImageExtent2D, SamplerFilter, Transform, logger,
+    Color, ConfigReader as _, ImageExtent2D, SamplerFilter, Transform, config, logger,
 };
 use gobs_graphics::{MeshGeometry, VertexData};
 use gobs_render::{
@@ -30,8 +30,8 @@ pub struct GLTFLoader {
 }
 
 impl GLTFLoader {
-    pub fn new(config: GobsConfig) -> Result<Self, AssetError> {
-        let material_manager = MaterialManager::new(config)?;
+    pub fn new() -> Result<Self, AssetError> {
+        let material_manager = MaterialManager::new()?;
 
         Ok(Self {
             material_manager,
@@ -40,13 +40,13 @@ impl GLTFLoader {
         })
     }
 
-    pub fn load<P>(&mut self, config: GobsConfig, file: P) -> Result<(), AssetError>
+    pub fn load<P>(&mut self, file: P) -> Result<(), AssetError>
     where
         P: AsRef<Path> + Debug,
     {
         let (doc, buffers, images) = gltf::import(&file)?;
 
-        self.load_material(config, &doc, &images);
+        self.load_material(&doc, &images);
         self.load_models(&doc, &buffers);
         self.load_scene(&doc);
 
@@ -197,7 +197,7 @@ impl GLTFLoader {
         tracing::info!(target: logger::RESOURCES, "{} meshes loaded", self.models.iter().map(|m| m.meshes.len()).sum::<usize>());
     }
 
-    fn load_textures(&mut self, config: GobsConfig, doc: &Document, images: &[image::Data]) {
+    fn load_textures(&mut self, doc: &Document, images: &[image::Data]) {
         tracing::trace!(target: logger::RESOURCES, "Reading {} images", images.len());
 
         for t in doc.textures() {
@@ -245,7 +245,7 @@ impl GLTFLoader {
                 ty
             );
 
-            let texture_format = config.get_image_format(GltfConfig::TextureFormat);
+            let texture_format = config().get_image_format(GltfConfig::TextureFormat);
             match data.format {
                 image::Format::R8G8B8A8 => {
                     let mut properties = TextureProperties::with_data(
@@ -334,8 +334,8 @@ impl GLTFLoader {
         }
     }
 
-    fn load_material(&mut self, config: GobsConfig, doc: &Document, images: &[image::Data]) {
-        self.load_textures(config, doc, images);
+    fn load_material(&mut self, doc: &Document, images: &[image::Data]) {
+        self.load_textures(doc, images);
 
         for mat in doc.materials() {
             let name = mat.name().unwrap_or_default();

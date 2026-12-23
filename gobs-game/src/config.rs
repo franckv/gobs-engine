@@ -13,7 +13,7 @@ impl AsRef<str> for GameConfig {
 }
 
 impl ConfigDefault for GameConfig {
-    fn register_defaults(config: &mut GobsConfig) {
+    fn register_defaults(config: &GobsConfig) {
         config.set_float(GameConfig::TickRate, 60.);
     }
 }

@@ -1,7 +1,7 @@
 use std::{fmt::Debug, sync::Arc};
 
 use gobs_assets::gltf_load;
-use gobs_core::{GobsConfig, ImageExtent2D, logger};
+use gobs_core::{ImageExtent2D, logger};
 use gobs_egui::UIContext;
 use gobs_render::{
     MaterialInstance, MaterialsConfig, Mesh, RenderMaterialBuilder, RenderMeshBuilder,
@@ -17,9 +17,8 @@ pub struct AppInfo {
 
 #[allow(async_fn_in_trait)]
 pub trait GobsContext {
-    fn new(name: &str, config: GobsConfig, ui: UIContext) -> Self;
+    fn new(name: &str, ui: UIContext) -> Self;
 
-    fn config(&self) -> GobsConfig;
     fn ui(&self) -> &UIContext;
     fn ui_mut(&mut self) -> &mut UIContext;
     fn info(&self) -> Arc<AppInfo>;
@@ -47,7 +46,6 @@ pub trait GobsContext {
 
 pub struct GameContext {
     app_info: Arc<AppInfo>,
-    config: GobsConfig,
     ui: UIContext,
     extent: ImageExtent2D,
     frame_number: usize,
@@ -55,21 +53,16 @@ pub struct GameContext {
 }
 
 impl GobsContext for GameContext {
-    fn new(name: &str, config: GobsConfig, ui: UIContext) -> Self {
+    fn new(name: &str, ui: UIContext) -> Self {
         Self {
             app_info: Arc::new(AppInfo {
                 name: name.to_string(),
             }),
-            config,
             ui,
             extent: ImageExtent2D::default(),
             frame_number: 0,
             tick: 0,
         }
-    }
-
-    fn config(&self) -> GobsConfig {
-        self.config.clone()
     }
 
     fn ui(&self) -> &UIContext {
@@ -156,16 +149,14 @@ impl GobsContext for GameContext {
     }
 
     async fn load_material(&mut self, filename: &str) {
-        MaterialsConfig::load_resources(self.config.clone(), filename).await;
+        MaterialsConfig::load_resources(filename).await;
     }
 
     fn load_gltf(&mut self, filename: &str) -> SceneGraph {
         let filename = load::get_asset_dir(filename, load::AssetType::MODEL).unwrap();
-        let mut gltf_loader = gltf_load::GLTFLoader::new(self.config.clone()).unwrap();
+        let mut gltf_loader = gltf_load::GLTFLoader::new().unwrap();
 
-        gltf_loader
-            .load(self.config(), filename)
-            .expect("Load gltf");
+        gltf_loader.load(filename).expect("Load gltf");
 
         gltf_loader.scene
     }

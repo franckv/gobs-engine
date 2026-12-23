@@ -16,6 +16,7 @@ tracing = { workspace = true }
 uuid = { workspace = true }
 
 [dev-dependencies]
+gobs-core = { workspace = true, features = ["thread-local-services"] }
 ron = { workspace = true }
 tracing-subscriber = { workspace = true }
 

@@ -3,7 +3,7 @@ use std::sync::Arc;
 use egui::{ClippedPrimitive, epaint::Primitive};
 use tracing::Level;
 
-use gobs_core::{GobsConfig, ImageExtent2D, Transform, logger};
+use gobs_core::{ImageExtent2D, Transform, logger};
 use gobs_render::{
     GfxContext, Model, RenderBatch, RenderFlags, RenderMeshBuilder, RenderModelBuilder, Renderable,
 };
@@ -27,10 +27,10 @@ pub struct UIRenderer {
 }
 
 impl UIRenderer {
-    pub fn new(extent: ImageExtent2D, config: GobsConfig) -> Self {
+    pub fn new(extent: ImageExtent2D) -> Self {
         let (width, height): (f32, f32) = extent.into();
 
-        let textures = TextureManager::new(config);
+        let textures = TextureManager::new();
 
         UIRenderer {
             width,

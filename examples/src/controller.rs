@@ -1,6 +1,6 @@
 use std::f32::consts::FRAC_PI_2;
 
-use gobs::core::{ConfigReader, ConfigWriter, Input, Key, MouseButton, Transform, logger};
+use gobs::core::{ConfigReader, Input, Key, MouseButton, Transform, config, logger};
 use gobs::game::GobsContext;
 use gobs::graphics::{Camera, ProjectionMode};
 use gobs::render::RenderConfig;
@@ -32,7 +32,7 @@ impl InputManager {
 
     pub fn input<Context: GobsContext>(
         &mut self,
-        ctx: &mut Context,
+        _ctx: &mut Context,
         input: Input,
         ui_hovered: bool,
     ) {
@@ -45,12 +45,12 @@ impl InputManager {
                 }
                 Key::U => self.draw_ui = !self.draw_ui,
                 Key::B => {
-                    let mut config = ctx.config();
+                    let mut config = config().write();
                     let val = config.get_bool(RenderConfig::DrawBounds);
                     config.set_bool(RenderConfig::DrawBounds, !val)
                 }
                 Key::Z => {
-                    let mut config = ctx.config();
+                    let mut config = config().write();
                     let val = config.get_bool(RenderConfig::DrawWire);
                     config.set_bool(RenderConfig::DrawWire, !val)
                 }

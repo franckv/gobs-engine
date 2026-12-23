@@ -12,7 +12,9 @@ mod transform;
 pub mod utils;
 
 pub use color::Color;
-pub use config::{ConfigDefault, ConfigReader, ConfigValue, ConfigWriter, GobsConfig};
+pub use config::{
+    ConfigDefault, ConfigReader, ConfigValue, ConfigWriter, GobsConfig, config, config_service,
+};
 pub use extent::ImageExtent2D;
 pub use format::ImageFormat;
 pub use input::{Input, Key, MouseButton};

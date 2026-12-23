@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use gobs_core::{ConfigReader as _, GobsConfig, ImageExtent2D, logger};
+use gobs_core::{ConfigReader as _, ImageExtent2D, config, logger};
 use gobs_render_graph::{FrameData, FrameGraph, PassId, RenderError};
 use gobs_render_hal::GfxContext;
 use gobs_render_material::PipelinesConfig;
@@ -53,23 +53,25 @@ pub struct Renderer {
 }
 
 impl Renderer {
-    pub fn new(mut gfx: Box<GfxContext>, config: GobsConfig) -> Self {
+    pub fn new(mut gfx: Box<GfxContext>) -> Self {
         let mut passes = HashMap::new();
 
         let default_extent = gfx.get_extent();
 
-        let mut graph = if config.get_bool(RenderConfig::LoadGraph) {
-            PipelinesConfig::load_resources(
-                gfx.as_ref(),
-                &config.get_string(RenderConfig::PipelineFileName),
-            )
-            .expect("Load pipelines");
+        let mut graph = {
+            let config = config().read();
+            if config.get_bool(RenderConfig::LoadGraph) {
+                PipelinesConfig::load_resources(
+                    gfx.as_ref(),
+                    &config.get_string(RenderConfig::PipelineFileName),
+                )
+                .expect("Load pipelines");
 
-            let passes_config =
-                PassConfig::load_passes(&config.get_string(RenderConfig::PassConfigFileName))
-                    .expect("Load passes config");
+                let passes_config =
+                    PassConfig::load_passes(&config.get_string(RenderConfig::PassConfigFileName))
+                        .expect("Load passes config");
 
-            FrameGraph::load(
+                FrameGraph::load(
                 &config.get_string(RenderConfig::GraphFileName),
                 &config.get_string(RenderConfig::GraphName),
                 default_extent,
@@ -87,8 +89,9 @@ impl Renderer {
                 },
             )
             .unwrap()
-        } else {
-            FrameGraph::default()
+            } else {
+                FrameGraph::default()
+            }
         };
 
         graph.build_barriers();

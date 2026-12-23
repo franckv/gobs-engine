@@ -1,6 +1,6 @@
 #[cfg(test)]
 mod tests {
-    use gobs_core::{ConfigWriter as _, GobsConfig, ImageExtent2D, ImageFormat};
+    use gobs_core::{ConfigWriter as _, GobsConfig, ImageExtent2D, ImageFormat, config_service};
     use gobs_render_hal::{GfxContext, ImageUsage, RenderHalConfig, create_hal};
     use gobs_render_material::{Material, MaterialLoader, Pipeline, PipelineLoader};
     use gobs_resource::SharedResourceManager;
@@ -8,11 +8,12 @@ mod tests {
     use crate::{MaterialInstance, MaterialInstanceLoader, RenderConfig, Texture, TextureLoader};
 
     fn setup() -> (Box<GfxContext>, SharedResourceManager) {
-        let mut config = GobsConfig::default();
+        let config = GobsConfig::default();
         config.register::<RenderConfig>();
         config.register::<RenderHalConfig>();
+        config_service().init_local(config);
 
-        let mut ctx = create_hal("harness", None, config, true);
+        let mut ctx = create_hal("harness", None, true);
 
         let resource_manager = SharedResourceManager::new(ctx.frames_in_flight());
 

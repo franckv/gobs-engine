@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use serde::Deserialize;
 
-use gobs_core::{ConfigReader as _, GobsConfig, ImageFormat, logger};
+use gobs_core::{ConfigReader as _, ImageFormat, config, logger};
 use gobs_graphics::VertexAttribute;
 use gobs_render_hal::{
     BlendMode, CullMode, ObjectDataLayout, ObjectDataProp, RenderHalConfig, UniformData as _,
@@ -65,27 +65,27 @@ struct MaterialConfig {
 }
 
 impl MaterialsConfig {
-    pub async fn load_resources(config: GobsConfig, filename: &str) {
+    pub async fn load_resources(filename: &str) {
         let resources = load::load_string(filename, AssetType::RESOURCES)
             .await
             .unwrap();
 
-        Self::load_resources_with_data(config, &resources);
+        Self::load_resources_with_data(&resources);
     }
 
-    pub fn load_resources_sync(config: GobsConfig, filename: &str) {
+    pub fn load_resources_sync(filename: &str) {
         let resources = load::load_string_sync(filename, AssetType::RESOURCES).unwrap();
 
-        Self::load_resources_with_data(config, &resources);
+        Self::load_resources_with_data(&resources);
     }
 
-    pub fn load_resources_with_data(config: GobsConfig, data: &str) {
+    pub fn load_resources_with_data(data: &str) {
         let material_config: MaterialsConfig = ron::from_str(data).unwrap();
 
-        material_config.load_materials(config);
+        material_config.load_materials();
     }
 
-    fn load_materials(&self, config: GobsConfig) {
+    fn load_materials(&self) {
         let mut default_object_layout = ObjectDataLayout::new(self.default.object_instancing);
         for prop in &self.default.object_layout {
             default_object_layout = default_object_layout.prop(*prop);
@@ -160,7 +160,7 @@ impl MaterialsConfig {
 
             props = props.textures(
                 &material.texture_layout,
-                config.get_int(RenderHalConfig::TextureArraySize),
+                config().get_int(RenderHalConfig::TextureArraySize),
             );
 
             resource_manager()

@@ -25,7 +25,7 @@ impl AsRef<str> for RenderConfig {
 }
 
 impl ConfigDefault for RenderConfig {
-    fn register_defaults(config: &mut GobsConfig) {
+    fn register_defaults(config: &GobsConfig) {
         config.set_string(RenderConfig::GraphFileName, "graph.ron");
         config.set_string(RenderConfig::GraphName, "scene");
         config.set_string(RenderConfig::PipelineFileName, "pipelines.ron");

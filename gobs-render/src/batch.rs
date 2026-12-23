@@ -284,7 +284,10 @@ mod tests {
     use tracing::Level;
     use tracing_subscriber::{EnvFilter, FmtSubscriber, fmt::format::FmtSpan};
 
-    use gobs_core::{Color, ConfigWriter as _, GobsConfig, Transform, logger, utils::timer::Timer};
+    use gobs_core::{
+        Color, ConfigWriter as _, GobsConfig, Transform, config_service, logger,
+        utils::timer::Timer,
+    };
     use gobs_graphics::Shapes;
     use gobs_render_hal::{GfxContext, RenderHalConfig, create_hal};
     use gobs_render_material::RenderFlags;
@@ -309,11 +312,12 @@ mod tests {
 
         let span = tracing::trace_span!(target: logger::PROFILE, "sort").entered();
 
-        let mut config = GobsConfig::default();
+        let config = GobsConfig::default();
         config.register::<RenderConfig>();
         config.register::<RenderHalConfig>();
+        config_service().init_local(config);
 
-        let mut ctx = create_hal("test", None, config, false);
+        let mut ctx = create_hal("test", None, false);
 
         let resource_manager = SharedResourceManager::new(ctx.frames_in_flight());
 

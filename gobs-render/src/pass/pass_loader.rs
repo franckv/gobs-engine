@@ -141,7 +141,7 @@ mod tests {
     use tracing::Level;
     use tracing_subscriber::{FmtSubscriber, fmt::format::FmtSpan};
 
-    use gobs_core::{ConfigWriter as _, GobsConfig};
+    use gobs_core::{ConfigWriter as _, GobsConfig, config_service};
     use gobs_render_graph::RenderPassType;
     use gobs_render_hal::{RenderHalConfig, create_hal};
     use gobs_resource::{SharedResourceManager, resource_manager_service};
@@ -161,10 +161,11 @@ mod tests {
     fn test_load() {
         setup();
 
-        let mut config = GobsConfig::default();
+        let config = GobsConfig::default();
         config.register::<RenderHalConfig>();
+        config_service().init_local(config);
 
-        let mut ctx = create_hal("test", None, config, false);
+        let mut ctx = create_hal("test", None, false);
 
         let resource_manager = SharedResourceManager::new(ctx.frames_in_flight());
         resource_manager_service().init_local(resource_manager);

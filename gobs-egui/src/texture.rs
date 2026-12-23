@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use egui::{ColorImage, TextureId, TexturesDelta, epaint::ImageDelta};
 
-use gobs_core::{GobsConfig, ImageExtent2D, ImageFormat, logger};
+use gobs_core::{ImageExtent2D, ImageFormat, logger};
 use gobs_render::{
     Material, MaterialInstance, MaterialInstanceProperties, MaterialsConfig, Texture,
     TextureProperties, TextureUpdate as _,
@@ -15,8 +15,8 @@ pub struct TextureManager {
 }
 
 impl TextureManager {
-    pub fn new(config: GobsConfig) -> Self {
-        MaterialsConfig::load_resources_sync(config, "ui_materials.ron");
+    pub fn new() -> Self {
+        MaterialsConfig::load_resources_sync("ui_materials.ron");
 
         let material = resource_manager().lock().get_by_name("ui").unwrap();
 

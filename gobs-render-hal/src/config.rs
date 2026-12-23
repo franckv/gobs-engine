@@ -25,7 +25,7 @@ impl AsRef<str> for RenderHalConfig {
 }
 
 impl ConfigDefault for RenderHalConfig {
-    fn register_defaults(config: &mut GobsConfig) {
+    fn register_defaults(config: &GobsConfig) {
         config.set_int(RenderHalConfig::FramesInFlight, 2);
         config.set_int(RenderHalConfig::TextureArraySize, 256);
         config.set_int(RenderHalConfig::MaterialArraySize, 256);

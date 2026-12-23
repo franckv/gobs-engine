@@ -1,4 +1,4 @@
-use gobs_core::{Color, GobsConfig, logger};
+use gobs_core::{Color, logger};
 use gobs_render::{
     BlendMode, Material, MaterialDataPropData, MaterialInstance, MaterialInstanceProperties,
     MaterialsConfig, Texture, TextureProperties,
@@ -48,8 +48,8 @@ pub struct MaterialManager {
 }
 
 impl MaterialManager {
-    pub fn new(config: GobsConfig) -> Result<Self, AssetError> {
-        MaterialsConfig::load_resources_sync(config, "gltf_materials.ron");
+    pub fn new() -> Result<Self, AssetError> {
+        MaterialsConfig::load_resources_sync("gltf_materials.ron");
 
         let resource_manager = &mut resource_manager().lock();
 

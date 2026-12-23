@@ -4,7 +4,7 @@ use slotmap::new_key_type;
 use winit::window::Window;
 
 use gobs_core::{
-    GobsConfig, ImageExtent2D, ImageFormat, SamplerFilter,
+    ImageExtent2D, ImageFormat, SamplerFilter,
     data::data_buffer::{DataBuffer, SliceBuffer},
 };
 use gobs_graphics::VertexAttribute;
@@ -20,13 +20,8 @@ use crate::{
 
 new_key_type! { pub struct Handle; }
 
-pub fn create_hal(
-    name: &str,
-    window: Option<Window>,
-    config: GobsConfig,
-    validation: bool,
-) -> Box<dyn RenderHAL> {
-    Box::new(VulkanHAL::new(name, window, config, validation))
+pub fn create_hal(name: &str, window: Option<Window>, validation: bool) -> Box<dyn RenderHAL> {
+    Box::new(VulkanHAL::new(name, window, validation))
 }
 
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]

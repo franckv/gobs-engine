@@ -17,7 +17,7 @@ use winit::{
 };
 
 use gobs_core::{
-    ConfigReader as _, GobsConfig, ImageExtent2D, ImageFormat, SamplerFilter,
+    ConfigReader as _, GobsConfig, ImageExtent2D, ImageFormat, SamplerFilter, config,
     data::data_buffer::{DataBuffer, SliceBuffer},
     logger,
 };
@@ -467,7 +467,7 @@ impl RenderHAL for VulkanHAL {
 }
 
 impl VulkanHAL {
-    pub fn new(name: &str, window: Option<Window>, config: GobsConfig, validation: bool) -> Self {
+    pub fn new(name: &str, window: Option<Window>, validation: bool) -> Self {
         let instance = vk::Instance::new(name, 1, window.as_ref(), validation).unwrap();
 
         let mut display = Display::new(instance.clone(), window);
@@ -479,6 +479,7 @@ impl VulkanHAL {
 
         let allocator = vk::Allocator::new(device.clone());
 
+        let config = config().read();
         let frames_in_flight = config.get_int(RenderHalConfig::FramesInFlight) as usize;
         let textures_array_size = config.get_int(RenderHalConfig::TextureArraySize) as usize;
         let material_array_size = config.get_int(RenderHalConfig::MaterialArraySize) as usize;
