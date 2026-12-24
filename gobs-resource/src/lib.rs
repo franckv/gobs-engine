@@ -10,3 +10,4 @@ pub use resource::{
 pub use service::{resource_manager, resource_manager_service};
 
 pub mod load;
+pub mod store;

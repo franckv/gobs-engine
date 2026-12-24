@@ -1,0 +1,380 @@
+use std::{
+    any::{Any, TypeId, type_name},
+    collections::HashMap,
+    fmt::Debug,
+};
+
+use slotmap::SlotMap;
+
+use gobs_core::logger;
+
+use crate::{ResourceHandle, ResourceLifetime, manager::ResourceId};
+
+pub trait ResourceType: Copy + Debug + 'static {
+    type ResourceDescriptor: Clone + Sync + Send;
+}
+
+trait AnyStore: Any + Send {
+    fn update(&mut self, frames_in_flight: usize);
+}
+
+impl dyn AnyStore {
+    fn any(&self) -> &dyn Any {
+        self
+    }
+
+    fn any_mut(&mut self) -> &mut dyn Any {
+        self
+    }
+}
+
+struct ResourceStore<R: ResourceType> {
+    entries: SlotMap<ResourceId, Entry<R>>,
+    labels: HashMap<String, ResourceId>,
+    removed: Vec<ResourceHandle<R>>,
+}
+
+impl<R: ResourceType> Default for ResourceStore<R> {
+    fn default() -> Self {
+        Self {
+            entries: Default::default(),
+            labels: Default::default(),
+            removed: Default::default(),
+        }
+    }
+}
+
+impl<R: ResourceType> ResourceStore<R> {
+    fn add(
+        &mut self,
+        descriptor: R::ResourceDescriptor,
+        name: &str,
+        lifetime: ResourceLifetime,
+        tag: bool,
+    ) -> ResourceHandle<R> {
+        let key = self.entries.insert(Entry::<R> {
+            name: name.to_string(),
+            descriptor,
+            version: 0,
+            lifetime,
+            life: 0,
+        });
+
+        let handle = ResourceHandle::new(key);
+
+        if tag {
+            if self.labels.contains_key(name) {
+                tracing::warn!(target: logger::RESOURCES, "Duplicate resource label: {}", name);
+            } else {
+                self.labels.insert(name.to_string(), key);
+            }
+        }
+
+        tracing::debug!(target: logger::RESOURCES, "New resource: {} ({}): {:?}", name, type_name::<R>(), handle);
+
+        handle
+    }
+
+    fn remove(&mut self, handle: ResourceHandle<R>) {
+        if let Some(entry) = self.entries.remove(handle.id) {
+            if let Some(label) = self.labels.get(&entry.name)
+                && *label == handle.id
+            {
+                self.labels.remove(&entry.name);
+            }
+
+            self.removed.push(handle);
+        }
+    }
+
+    fn get(&self, handle: ResourceHandle<R>) -> Option<&R::ResourceDescriptor> {
+        self.entries.get(handle.id).map(|entry| &entry.descriptor)
+    }
+
+    fn get_by_name(&self, name: &str) -> Option<ResourceHandle<R>> {
+        self.labels.get(name).map(|key| ResourceHandle::new(*key))
+    }
+
+    fn modify(&mut self, handle: ResourceHandle<R>, f: impl FnOnce(&mut R::ResourceDescriptor)) {
+        if let Some(entry) = self.entries.get_mut(handle.id) {
+            f(&mut entry.descriptor);
+            entry.version += 1;
+        }
+    }
+}
+
+impl<R: ResourceType> AnyStore for ResourceStore<R> {
+    fn update(&mut self, frames_in_flight: usize) {
+        let mut to_delete: Vec<ResourceHandle<R>> = vec![];
+
+        for (key, entry) in &mut self.entries {
+            tracing::trace!(target: logger::RESOURCES, "Registry Type={:?}, key={:?}, life={}, lifetime={:?}",
+                type_name::<R>(), key, entry.life, entry.lifetime);
+
+            if entry.lifetime == ResourceLifetime::Transient {
+                entry.life += 1;
+                if entry.life > frames_in_flight {
+                    tracing::trace!(target: logger::RESOURCES, "Transient resource to be removed: {:?}", key);
+                    to_delete.push(ResourceHandle::new(key));
+                }
+            }
+        }
+
+        for handle in to_delete {
+            self.remove(handle);
+        }
+    }
+}
+
+struct Entry<R: ResourceType> {
+    name: String,
+    descriptor: R::ResourceDescriptor,
+    version: u64,
+    lifetime: ResourceLifetime,
+    life: usize,
+}
+
+pub struct ResourceStores {
+    frames_in_flight: usize,
+    stores: HashMap<TypeId, Box<dyn AnyStore>>,
+}
+
+impl ResourceStores {
+    pub fn new(frames_in_flight: usize) -> Self {
+        Self {
+            frames_in_flight,
+            stores: Default::default(),
+        }
+    }
+
+    fn store<R: ResourceType>(&self) -> Option<&ResourceStore<R>> {
+        self.stores
+            .get(&TypeId::of::<R>())
+            .and_then(|store| store.any().downcast_ref::<ResourceStore<R>>())
+    }
+
+    fn store_mut<R: ResourceType>(&mut self) -> &mut ResourceStore<R> {
+        self.stores
+            .entry(TypeId::of::<R>())
+            .or_insert_with(|| Box::new(ResourceStore::<R>::default()))
+            .any_mut()
+            .downcast_mut::<ResourceStore<R>>()
+            .unwrap()
+    }
+
+    pub fn add<R: ResourceType>(
+        &mut self,
+        descriptor: R::ResourceDescriptor,
+        name: &str,
+        lifetime: ResourceLifetime,
+        tag: bool,
+    ) -> ResourceHandle<R> {
+        let store = self.store_mut();
+
+        store.add(descriptor, name, lifetime, tag)
+    }
+
+    pub fn get<R: ResourceType>(
+        &self,
+        handle: ResourceHandle<R>,
+    ) -> Option<&R::ResourceDescriptor> {
+        self.store().and_then(|store| store.get(handle))
+    }
+
+    pub fn get_by_name<R: ResourceType>(&self, name: &str) -> Option<ResourceHandle<R>> {
+        self.store().and_then(|store| store.get_by_name(name))
+    }
+
+    pub fn modify<R: ResourceType>(
+        &mut self,
+        handle: ResourceHandle<R>,
+        f: impl FnOnce(&mut R::ResourceDescriptor),
+    ) {
+        self.store_mut().modify(handle, f);
+    }
+
+    pub fn remove<R: ResourceType>(&mut self, handle: ResourceHandle<R>) {
+        self.store_mut().remove(handle);
+    }
+
+    pub fn update(&mut self) {
+        for store in self.stores.values_mut() {
+            store.update(self.frames_in_flight);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{ResourceStores, ResourceType};
+    use crate::{ResourceHandle, ResourceLifetime};
+
+    #[derive(Clone, Copy, Debug)]
+    struct ResourceA;
+
+    #[derive(Clone, Copy, Debug)]
+    struct ResourceB;
+
+    #[derive(Clone, Debug, PartialEq)]
+    struct DescriptorA(u32);
+
+    #[derive(Clone, Debug, PartialEq)]
+    struct DescriptorB(&'static str);
+
+    impl ResourceType for ResourceA {
+        type ResourceDescriptor = DescriptorA;
+    }
+
+    impl ResourceType for ResourceB {
+        type ResourceDescriptor = DescriptorB;
+    }
+
+    const FRAMES_IN_FLIGHT: usize = 2;
+
+    fn removed<R: ResourceType>(stores: &ResourceStores) -> Vec<ResourceHandle<R>> {
+        stores
+            .store::<R>()
+            .map(|store| store.removed.clone())
+            .unwrap_or_default()
+    }
+
+    fn version<R: ResourceType>(stores: &ResourceStores, handle: ResourceHandle<R>) -> u64 {
+        stores.store::<R>().unwrap().entries[handle.id].version
+    }
+
+    #[test]
+    fn test_add() {
+        let mut stores = ResourceStores::new(FRAMES_IN_FLIGHT);
+
+        let handle = stores.add::<ResourceA>(DescriptorA(1), "a", ResourceLifetime::Static, false);
+
+        assert_eq!(stores.get(handle), Some(&DescriptorA(1)));
+        assert_eq!(version(&stores, handle), 0);
+    }
+
+    #[test]
+    fn test_get_by_name() {
+        let mut stores = ResourceStores::new(FRAMES_IN_FLIGHT);
+
+        let tagged =
+            stores.add::<ResourceA>(DescriptorA(1), "tagged", ResourceLifetime::Static, true);
+        stores.add::<ResourceA>(DescriptorA(2), "untagged", ResourceLifetime::Static, false);
+
+        assert_eq!(stores.get_by_name::<ResourceA>("tagged"), Some(tagged));
+        assert_eq!(stores.get_by_name::<ResourceA>("untagged"), None);
+        assert_eq!(stores.get_by_name::<ResourceA>("missing"), None);
+    }
+
+    #[test]
+    fn test_same_name() {
+        let mut stores = ResourceStores::new(FRAMES_IN_FLIGHT);
+
+        let first =
+            stores.add::<ResourceA>(DescriptorA(1), "same", ResourceLifetime::Static, false);
+        let second =
+            stores.add::<ResourceA>(DescriptorA(2), "same", ResourceLifetime::Static, false);
+
+        assert_ne!(first, second);
+        assert_eq!(stores.get(first), Some(&DescriptorA(1)));
+        assert_eq!(stores.get(second), Some(&DescriptorA(2)));
+    }
+
+    #[test]
+    fn test_duplicate_label() {
+        let mut stores = ResourceStores::new(FRAMES_IN_FLIGHT);
+
+        let first = stores.add::<ResourceA>(DescriptorA(1), "dup", ResourceLifetime::Static, true);
+        let second = stores.add::<ResourceA>(DescriptorA(2), "dup", ResourceLifetime::Static, true);
+
+        assert_eq!(stores.get_by_name::<ResourceA>("dup"), Some(first));
+
+        stores.remove(second);
+        assert_eq!(stores.get_by_name::<ResourceA>("dup"), Some(first));
+
+        stores.remove(first);
+        assert_eq!(stores.get_by_name::<ResourceA>("dup"), None);
+    }
+
+    #[test]
+    fn test_remove() {
+        let mut stores = ResourceStores::new(FRAMES_IN_FLIGHT);
+
+        let handle = stores.add::<ResourceA>(DescriptorA(1), "a", ResourceLifetime::Static, true);
+
+        stores.remove(handle);
+        assert_eq!(stores.get(handle), None);
+        assert_eq!(stores.get_by_name::<ResourceA>("a"), None);
+        assert_eq!(removed::<ResourceA>(&stores), vec![handle]);
+
+        stores.remove(handle);
+        assert_eq!(removed::<ResourceA>(&stores), vec![handle]);
+    }
+
+    #[test]
+    fn test_modify() {
+        let mut stores = ResourceStores::new(FRAMES_IN_FLIGHT);
+
+        let handle = stores.add::<ResourceA>(DescriptorA(1), "a", ResourceLifetime::Static, false);
+
+        stores.modify(handle, |desc| desc.0 = 42);
+
+        assert_eq!(stores.get(handle), Some(&DescriptorA(42)));
+        assert_eq!(version(&stores, handle), 1);
+    }
+
+    #[test]
+    fn test_transient() {
+        let mut stores = ResourceStores::new(FRAMES_IN_FLIGHT);
+
+        let transient = stores.add::<ResourceA>(
+            DescriptorA(1),
+            "transient",
+            ResourceLifetime::Transient,
+            false,
+        );
+        let fixed =
+            stores.add::<ResourceA>(DescriptorA(2), "static", ResourceLifetime::Static, false);
+
+        for _ in 0..FRAMES_IN_FLIGHT {
+            stores.update();
+        }
+        assert!(stores.get(transient).is_some());
+        assert!(removed::<ResourceA>(&stores).is_empty());
+
+        stores.update();
+        assert_eq!(stores.get(transient), None);
+        assert_eq!(removed::<ResourceA>(&stores), vec![transient]);
+
+        for _ in 0..10 {
+            stores.update();
+        }
+        assert_eq!(stores.get(fixed), Some(&DescriptorA(2)));
+    }
+
+    #[test]
+    fn test_update() {
+        let mut stores = ResourceStores::new(FRAMES_IN_FLIGHT);
+
+        let a = stores.add::<ResourceA>(DescriptorA(1), "a", ResourceLifetime::Transient, false);
+        let b = stores.add::<ResourceB>(DescriptorB("b"), "b", ResourceLifetime::Transient, false);
+
+        for _ in 0..=FRAMES_IN_FLIGHT {
+            stores.update();
+        }
+
+        assert_eq!(removed::<ResourceA>(&stores), vec![a]);
+        assert_eq!(removed::<ResourceB>(&stores), vec![b]);
+    }
+
+    #[test]
+    fn test_invalid_handle_type() {
+        let mut stores = ResourceStores::new(FRAMES_IN_FLIGHT);
+
+        let a = stores.add::<ResourceA>(DescriptorA(1), "a", ResourceLifetime::Static, true);
+        let b = ResourceHandle::<ResourceB>::new(a.id);
+
+        assert_eq!(stores.get(b), None);
+        assert_eq!(stores.get_by_name::<ResourceB>("a"), None);
+        assert!(stores.store::<ResourceB>().is_none());
+    }
+}

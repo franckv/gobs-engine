@@ -1,4 +1,4 @@
-use std::{fmt::Debug, marker::PhantomData};
+use std::{fmt::Debug, hash::Hash, marker::PhantomData};
 
 use serde::Serialize;
 use thiserror::Error;
@@ -23,21 +23,35 @@ pub enum ResourceLifetime {
     Transient,
 }
 
-#[derive(Hash, Eq, PartialEq, Serialize)]
-pub struct ResourceHandle<R: ResourceType> {
+#[derive(Serialize)]
+pub struct ResourceHandle<R> {
     pub id: ResourceId,
     pub(crate) ty: PhantomData<fn() -> R>,
 }
 
-impl<R: ResourceType> Clone for ResourceHandle<R> {
+impl<R> PartialEq for ResourceHandle<R> {
+    fn eq(&self, other: &Self) -> bool {
+        self.id == other.id
+    }
+}
+
+impl<R> Eq for ResourceHandle<R> {}
+
+impl<R> Hash for ResourceHandle<R> {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        self.id.hash(state);
+    }
+}
+
+impl<R> Clone for ResourceHandle<R> {
     fn clone(&self) -> Self {
         *self
     }
 }
 
-impl<R: ResourceType> Copy for ResourceHandle<R> {}
+impl<R> Copy for ResourceHandle<R> {}
 
-impl<R: ResourceType> Debug for ResourceHandle<R> {
+impl<R> Debug for ResourceHandle<R> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("ResourceHandle")
             .field("id", &self.id)
@@ -45,7 +59,7 @@ impl<R: ResourceType> Debug for ResourceHandle<R> {
     }
 }
 
-impl<R: ResourceType> ResourceHandle<R> {
+impl<R> ResourceHandle<R> {
     pub fn new(id: ResourceId) -> Self {
         Self {
             id,
