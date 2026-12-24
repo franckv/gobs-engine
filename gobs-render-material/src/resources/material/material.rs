@@ -1,5 +1,5 @@
 use gobs_core::ImageFormat;
-use gobs_graphics::VertexAttribute;
+use gobs_graphics::{MaterialDataProp, TextureDataProp, VertexAttribute};
 use gobs_render_hal::{
     BindingGroupType, BlendMode, CompareOp, CullMode, DescriptorStage, DescriptorType, FrontFace,
     ObjectDataLayout, UniformData as _,
@@ -7,9 +7,7 @@ use gobs_render_hal::{
 use gobs_resource::{ResourceHandle, ResourceProperties, ResourceType};
 
 use crate::{
-    data::{
-        MaterialDataLayout, MaterialDataProp, SceneDataLayout, TextureDataLayout, TextureDataProp,
-    },
+    data::{MaterialDataLayout, SceneDataLayout, TextureDataLayout},
     resources::{GraphicsPipelineProperties, Pipeline, PipelineProperties},
 };
 
@@ -21,7 +19,7 @@ impl ResourceType for Material {
     type ResourceProperties = MaterialProperties;
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct MaterialProperties {
     pub name: String,
     pub pipeline_properties: GraphicsPipelineProperties,

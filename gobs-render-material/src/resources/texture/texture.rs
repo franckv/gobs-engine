@@ -1,4 +1,5 @@
 use gobs_core::{Color, ImageExtent2D, ImageFormat, SamplerFilter, logger};
+use gobs_graphics::{TextureFormat, TexturePath, TextureType};
 use gobs_render_hal::Handle;
 use gobs_resource::{Resource, ResourceHandle, ResourceProperties, ResourceType};
 
@@ -8,26 +9,6 @@ pub struct Texture;
 impl ResourceType for Texture {
     type ResourceData = TextureData;
     type ResourceProperties = TextureProperties;
-}
-
-#[derive(Clone, Debug)]
-pub enum TexturePath {
-    Default,
-    File(String),
-    Atlas(Vec<String>, usize),
-    Bytes(Vec<u8>),
-    Color(Color),
-    Colors(Vec<Color>),
-    Checker(Color, Color),
-}
-
-#[derive(Clone, Debug)]
-pub struct TextureFormat {
-    pub ty: TextureType,
-    pub format: ImageFormat,
-    pub extent: ImageExtent2D,
-    pub mag_filter: SamplerFilter,
-    pub min_filter: SamplerFilter,
 }
 
 #[derive(Clone, Debug)]
@@ -191,13 +172,4 @@ pub struct TextureData {
     pub format: ImageFormat,
     pub image: Handle,
     pub sampler: Handle,
-}
-
-#[derive(Clone, Copy, Debug)]
-pub enum TextureType {
-    Diffuse,
-    Normal,
-    Emission,
-    Specular,
-    // TODO: Opacity, Glossiness, ...
 }

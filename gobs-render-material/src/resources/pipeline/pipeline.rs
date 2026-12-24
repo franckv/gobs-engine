@@ -49,7 +49,7 @@ impl PipelineProperties {
     }
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct GraphicsPipelineProperties {
     pub name: String,
     pub(crate) vertex_entry: Option<String>,

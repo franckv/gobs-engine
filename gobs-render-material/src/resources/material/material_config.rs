@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use serde::Deserialize;
 
 use gobs_core::{ConfigReader as _, ImageFormat, config, logger};
-use gobs_graphics::VertexAttribute;
+use gobs_graphics::{MaterialDataProp, TextureDataProp, VertexAttribute};
 use gobs_render_hal::{
     BlendMode, CullMode, ObjectDataLayout, ObjectDataProp, RenderHalConfig, UniformData as _,
 };
@@ -15,7 +15,7 @@ use gobs_resource::{
 
 use crate::{
     Material, MaterialProperties,
-    data::{MaterialDataProp, SceneDataLayout, SceneDataProp, TextureDataProp},
+    data::{SceneDataLayout, SceneDataProp},
 };
 
 #[derive(Debug, Deserialize)]

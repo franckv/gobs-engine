@@ -1,35 +1,7 @@
-use serde::{Deserialize, Serialize};
-
-use gobs_graphics::{AlignMode, Attribute};
+use gobs_graphics::{AlignMode, Attribute, MaterialDataProp};
 use gobs_render_hal::{UniformData, UniformLayout};
 
-// TODO: Opacity, Glossiness, ...
-#[derive(Clone, Copy, Debug, Deserialize, Serialize)]
-pub enum MaterialDataPropData {
-    DiffuseColor([f32; 4]),
-    EmissionColor([f32; 4]),
-    SpecularColor([f32; 4]),
-    SpecularPower(f32),
-    DiffuseIndex(u32),
-    NormalIndex(u32),
-    EmissionIndex(u32),
-    SpecularIndex(u32),
-}
-
-// TODO: Opacity, Glossiness, ...
-#[derive(Clone, Copy, Debug, Deserialize, Serialize)]
-pub enum MaterialDataProp {
-    DiffuseColor,
-    EmissionColor,
-    SpecularColor,
-    SpecularPower,
-    DiffuseIndex,
-    NormalIndex,
-    EmissionIndex,
-    SpecularIndex,
-}
-
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct MaterialDataLayout {
     layout: Vec<MaterialDataProp>,
     uniform_layout: UniformLayout,
@@ -73,13 +45,13 @@ impl UniformData<MaterialDataProp> for MaterialDataLayout {
                 self.uniform_layout.prop("diffuse index", Attribute::U32)
             }
             MaterialDataProp::NormalIndex => {
-                self.uniform_layout.prop("diffuse index", Attribute::U32)
+                self.uniform_layout.prop("normal index", Attribute::U32)
             }
             MaterialDataProp::EmissionIndex => {
-                self.uniform_layout.prop("diffuse index", Attribute::U32)
+                self.uniform_layout.prop("emission index", Attribute::U32)
             }
             MaterialDataProp::SpecularIndex => {
-                self.uniform_layout.prop("diffuse index", Attribute::U32)
+                self.uniform_layout.prop("specular index", Attribute::U32)
             }
         };
 
@@ -93,16 +65,4 @@ impl UniformData<MaterialDataProp> for MaterialDataLayout {
     fn uniform_layout(&self) -> &UniformLayout {
         &self.uniform_layout
     }
-}
-
-#[derive(Clone, Debug, Default)]
-pub struct MaterialConstantData {
-    pub diffuse_color: [f32; 4],
-    pub emission_color: [f32; 4],
-    pub specular_color: [f32; 4],
-    pub specular_power: f32,
-    pub diffuse_index: u32,
-    pub normal_index: u32,
-    pub emission_index: u32,
-    pub specular_index: u32,
 }

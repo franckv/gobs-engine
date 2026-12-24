@@ -3,6 +3,7 @@ use image::{DynamicImage, GenericImage, GenericImageView, ImageBuffer, imageops:
 use pollster::FutureExt;
 
 use gobs_core::{Color, ImageExtent2D, logger};
+use gobs_graphics::{TextureFormat, TexturePath};
 use gobs_render_hal::{
     Barrier, BarrierAccess, BarrierStage, BarrierSyncScope, BufferPool, BufferType, CommandBuffer,
     CommandQueueType, GfxContext, ImageLayout, ImageUsage, RenderHAL,
@@ -13,9 +14,7 @@ use gobs_resource::{
     {ResourceError, ResourceHandle, ResourceLoader, ResourceProperties},
 };
 
-use crate::resources::{
-    Texture, TextureData, TextureFormat, TextureProperties, texture::TexturePath,
-};
+use crate::resources::{Texture, TextureData, TextureProperties};
 
 pub struct TextureLoader {
     cmd: Box<dyn CommandBuffer>,

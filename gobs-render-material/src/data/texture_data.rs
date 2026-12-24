@@ -1,15 +1,6 @@
-use serde::{Deserialize, Serialize};
+use gobs_graphics::TextureDataProp;
 
-// TODO: Emissive, Specular, Opacity, Glossiness, ...
-#[derive(Clone, Copy, Debug, Deserialize, Serialize)]
-pub enum TextureDataProp {
-    Diffuse,
-    Normal,
-    Emission,
-    Specular,
-}
-
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct TextureDataLayout {
     pub(crate) layout: Vec<TextureDataProp>,
     pub texture_indexing: bool,

@@ -1,7 +1,8 @@
 use gobs_core::{Color, ImageExtent2D, ImageFormat};
+use gobs_graphics::TextureType;
 use gobs_resource::{ResourceHandle, ResourceLifetime, resource_manager};
 
-use crate::{Texture, TextureProperties, TextureType};
+use crate::{Texture, TextureProperties};
 
 pub struct RenderTextureBuilder<'a> {
     name: &'a str,

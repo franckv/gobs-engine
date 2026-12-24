@@ -1,5 +1,5 @@
 use gobs_core::logger;
-use gobs_graphics::{AlignMode, MeshGeometry, VertexAttribute, VertexData};
+use gobs_graphics::{AlignMode, MeshGeometry, MeshPath, VertexAttribute, VertexData};
 use gobs_render_hal::{
     BufferPool, BufferType, CommandBuffer, CommandQueueType, GfxContext, RenderHAL,
 };
@@ -9,7 +9,7 @@ use gobs_resource::{
 
 use crate::{
     MeshProperties,
-    resources::{Mesh, MeshData, MeshPath, MeshPrimitiveType},
+    resources::{Mesh, MeshData, MeshPrimitiveType},
 };
 
 pub struct MeshLoader {

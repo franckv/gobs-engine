@@ -49,7 +49,7 @@ impl Rect2D {
     }
 }
 
-#[derive(Clone, Copy, Debug, Serialize, Deserialize, Default)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, Default)]
 pub enum PolygonMode {
     #[default]
     Fill,
@@ -72,7 +72,7 @@ pub enum DynamicStateElem {
     Scissor,
 }
 
-#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub enum CompareOp {
     #[default]
     Never,
@@ -85,7 +85,7 @@ pub enum CompareOp {
     Always,
 }
 
-#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub enum CullMode {
     None,
     Front,
@@ -94,7 +94,7 @@ pub enum CullMode {
     FrontBack,
 }
 
-#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub enum FrontFace {
     CW,
     #[default]

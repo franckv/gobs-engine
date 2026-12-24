@@ -1,4 +1,5 @@
-use gobs_render_material::{Material, MaterialDataPropData};
+use gobs_graphics::MaterialDataPropData;
+use gobs_render_material::Material;
 use gobs_resource::{ResourceHandle, ResourceLifetime, resource_manager};
 
 use crate::{MaterialInstance, MaterialInstanceProperties, Texture};

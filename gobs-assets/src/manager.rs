@@ -1,7 +1,8 @@
 use gobs_core::{Color, logger};
+use gobs_graphics::MaterialDataPropData;
 use gobs_render::{
-    BlendMode, Material, MaterialDataPropData, MaterialInstance, MaterialInstanceProperties,
-    MaterialsConfig, Texture, TextureProperties,
+    BlendMode, Material, MaterialInstance, MaterialInstanceProperties, MaterialsConfig, Texture,
+    TextureProperties,
 };
 use gobs_resource::{ResourceHandle, ResourceLifetime, ResourceManager, resource_manager};
 

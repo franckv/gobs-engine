@@ -1,10 +1,10 @@
 use std::sync::Arc;
 
-use gobs_graphics::{Bounded as _, BoundingBox, VertexAttribute};
+use gobs_graphics::{Bounded as _, BoundingBox, MeshPath, VertexAttribute};
 use gobs_render_material::Material;
 use gobs_resource::{ResourceHandle, resource_manager};
 
-use crate::{MaterialInstance, Mesh, Model, ModelId, resources::MeshPath};
+use crate::{MaterialInstance, Mesh, Model, ModelId};
 
 pub struct RenderModelBuilder<'a> {
     name: &'a str,

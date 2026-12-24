@@ -1,7 +1,9 @@
 use std::{cmp::Ordering, sync::Arc};
 
 use gobs_core::logger;
-use gobs_graphics::AttributeData;
+use gobs_graphics::{
+    AttributeData, MaterialConstantData, MaterialDataProp, MaterialDataPropData, TextureDataProp,
+};
 use gobs_render_hal::{
     BindResource, BindingGroupLayout, BindingGroupType, BufferType, DescriptorType, GfxContext,
     Handle, RenderHAL, UniformData as _,
@@ -9,9 +11,8 @@ use gobs_render_hal::{
 use gobs_resource::{ResourceError, ResourceHandle, ResourceManager, ResourceProperties as _};
 
 use crate::{
-    MaterialConstantData, MaterialDataLayout, MaterialDataProp, MaterialDataPropData,
-    MaterialProperties, PipelineProperties, SceneDataLayout, Texture, TextureDataLayout,
-    TextureDataProp,
+    MaterialDataLayout, MaterialProperties, PipelineProperties, SceneDataLayout, Texture,
+    TextureDataLayout,
     data::RenderFlags,
     resources::{MaterialInstance, MaterialInstanceProperties},
 };

@@ -10,10 +10,10 @@ use gltf::{
 use gobs_core::{
     Color, ConfigReader as _, ImageExtent2D, SamplerFilter, Transform, config, logger,
 };
-use gobs_graphics::{MeshGeometry, VertexData};
+use gobs_graphics::{MeshGeometry, TextureType, VertexData};
 use gobs_render::{
     BlendMode, MaterialInstance, Mesh, Model, RenderMeshBuilder, RenderModelBuilder,
-    TextureProperties, TextureType,
+    TextureProperties,
 };
 use gobs_resource::{ResourceHandle, ResourceLifetime, resource_manager};
 use gobs_scene::{

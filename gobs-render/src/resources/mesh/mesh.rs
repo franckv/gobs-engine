@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use gobs_graphics::{MeshGeometry, VertexAttribute};
+use gobs_graphics::{MeshGeometry, MeshPath, VertexAttribute};
 use gobs_render_hal::Handle;
 use gobs_resource::{ResourceProperties, ResourceType};
 
@@ -10,14 +10,6 @@ pub struct Mesh;
 impl ResourceType for Mesh {
     type ResourceData = MeshData;
     type ResourceProperties = MeshProperties;
-}
-
-#[derive(Clone, Debug)]
-pub enum MeshPath {
-    Default,
-    File(String),
-    Mesh(Arc<MeshGeometry>),
-    Bytes((Vec<u8>, Vec<u32>)),
 }
 
 #[derive(Clone, Debug)]

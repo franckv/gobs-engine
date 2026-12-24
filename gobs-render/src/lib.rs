@@ -21,9 +21,9 @@ pub use gobs_render_hal::{
     RenderHalConfig, UniformData, UniformLayout, Viewport,
 };
 pub use gobs_render_material::{
-    Material, MaterialDataPropData, MaterialInstance, MaterialInstanceLoader,
-    MaterialInstanceProperties, MaterialLoader, MaterialsConfig, Pipeline, PipelineLoader,
-    RenderFlags, Texture, TextureLoader, TextureProperties, TextureType, TextureUpdate,
+    Material, MaterialInstance, MaterialInstanceLoader, MaterialInstanceProperties, MaterialLoader,
+    MaterialsConfig, Pipeline, PipelineLoader, RenderFlags, Texture, TextureLoader,
+    TextureProperties, TextureUpdate,
 };
 
 pub use batch::RenderBatch;

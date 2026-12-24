@@ -2,7 +2,5 @@
 mod texture;
 mod texture_loader;
 
-pub use texture::{
-    Texture, TextureData, TextureFormat, TexturePath, TextureProperties, TextureType, TextureUpdate,
-};
+pub use texture::{Texture, TextureData, TextureProperties, TextureUpdate};
 pub use texture_loader::TextureLoader;

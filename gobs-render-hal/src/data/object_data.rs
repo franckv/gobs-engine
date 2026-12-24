@@ -4,7 +4,7 @@ use gobs_graphics::{AlignMode, Attribute};
 
 use crate::data::{UniformLayout, uniform::UniformData};
 
-#[derive(Clone, Copy, Debug, Deserialize, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize, Serialize)]
 pub enum ObjectDataProp {
     WorldMatrix,
     VertexBufferAddress,
@@ -12,7 +12,7 @@ pub enum ObjectDataProp {
     MaterialOffset,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct ObjectDataLayout {
     layout: Vec<ObjectDataProp>,
     uniform_layout: UniformLayout,
