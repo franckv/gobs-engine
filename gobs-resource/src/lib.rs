@@ -9,5 +9,7 @@ pub use resource::{
 };
 pub use service::{resource_manager, resource_manager_service};
 
+pub mod cache;
 pub mod load;
+pub mod loader;
 pub mod store;

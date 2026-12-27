@@ -87,8 +87,10 @@ impl<R: ResourceType> ResourceStore<R> {
         }
     }
 
-    fn get(&self, handle: ResourceHandle<R>) -> Option<&R::ResourceDescriptor> {
-        self.entries.get(handle.id).map(|entry| &entry.descriptor)
+    fn get(&self, handle: ResourceHandle<R>) -> Option<(&R::ResourceDescriptor, u64)> {
+        self.entries
+            .get(handle.id)
+            .map(|entry| (&entry.descriptor, entry.version))
     }
 
     fn get_by_name(&self, name: &str) -> Option<ResourceHandle<R>> {
@@ -177,7 +179,7 @@ impl ResourceStores {
     pub fn get<R: ResourceType>(
         &self,
         handle: ResourceHandle<R>,
-    ) -> Option<&R::ResourceDescriptor> {
+    ) -> Option<(&R::ResourceDescriptor, u64)> {
         self.store().and_then(|store| store.get(handle))
     }
 
@@ -238,18 +240,13 @@ mod tests {
             .unwrap_or_default()
     }
 
-    fn version<R: ResourceType>(stores: &ResourceStores, handle: ResourceHandle<R>) -> u64 {
-        stores.store::<R>().unwrap().entries[handle.id].version
-    }
-
     #[test]
     fn test_add() {
         let mut stores = ResourceStores::new(FRAMES_IN_FLIGHT);
 
         let handle = stores.add::<ResourceA>(DescriptorA(1), "a", ResourceLifetime::Static, false);
 
-        assert_eq!(stores.get(handle), Some(&DescriptorA(1)));
-        assert_eq!(version(&stores, handle), 0);
+        assert_eq!(stores.get(handle), Some((&DescriptorA(1), 0)));
     }
 
     #[test]
@@ -275,8 +272,8 @@ mod tests {
             stores.add::<ResourceA>(DescriptorA(2), "same", ResourceLifetime::Static, false);
 
         assert_ne!(first, second);
-        assert_eq!(stores.get(first), Some(&DescriptorA(1)));
-        assert_eq!(stores.get(second), Some(&DescriptorA(2)));
+        assert_eq!(stores.get(first), Some((&DescriptorA(1), 0)));
+        assert_eq!(stores.get(second), Some((&DescriptorA(2), 0)));
     }
 
     #[test]
@@ -318,8 +315,7 @@ mod tests {
 
         stores.modify(handle, |desc| desc.0 = 42);
 
-        assert_eq!(stores.get(handle), Some(&DescriptorA(42)));
-        assert_eq!(version(&stores, handle), 1);
+        assert_eq!(stores.get(handle), Some((&DescriptorA(42), 1)));
     }
 
     #[test]
@@ -348,7 +344,7 @@ mod tests {
         for _ in 0..10 {
             stores.update();
         }
-        assert_eq!(stores.get(fixed), Some(&DescriptorA(2)));
+        assert_eq!(stores.get(fixed), Some((&DescriptorA(2), 0)));
     }
 
     #[test]
