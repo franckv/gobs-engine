@@ -35,7 +35,7 @@ impl ResourceLoader for TextureLoader {
         tracing::trace!(target: logger::RESOURCES, "Texture properties: {:?}", descriptor.format);
 
         let mut format = descriptor.format.clone();
-        let data = Self::get_bytes(&descriptor.path, &mut format);
+        let data = Self::get_bytes(&descriptor.path, &mut format)?;
 
         Ok(TextureSourceData {
             name: descriptor.name.clone(),
@@ -131,16 +131,16 @@ impl TextureLoader {
         }
     }
 
-    fn load_file(filename: &str, format: &mut TextureFormat) -> Vec<u8> {
+    fn load_file(filename: &str, format: &mut TextureFormat) -> Result<Vec<u8>, ResourceError> {
         tracing::debug!(target: logger::RESOURCES, "Load file: {:?}", &filename);
 
         let img = load::load_image(filename, AssetType::IMAGE);
-        let img = img.block_on().unwrap();
+        let img = img.block_on()?;
         let data = img.to_rgba8().into_raw();
 
         format.extent = ImageExtent2D::new(img.width(), img.height());
 
-        data
+        Ok(data)
     }
 
     const CHECKER_SIZE: usize = 8;
@@ -177,7 +177,11 @@ impl TextureLoader {
             .collect::<Vec<u8>>()
     }
 
-    fn load_atlas(texture_files: &[String], cols: usize, format: &mut TextureFormat) -> Vec<u8> {
+    fn load_atlas(
+        texture_files: &[String],
+        cols: usize,
+        format: &mut TextureFormat,
+    ) -> Result<Vec<u8>, ResourceError> {
         let n = texture_files.len();
         let cols = cols as u32;
 
@@ -187,7 +191,7 @@ impl TextureLoader {
             .iter()
             .map(|file| load::load_image(file, AssetType::IMAGE));
 
-        let images = try_join_all(images).block_on().unwrap();
+        let images = try_join_all(images).block_on()?;
 
         for img in &images {
             if img.width() > width {
@@ -204,14 +208,12 @@ impl TextureLoader {
             let col = i as u32 % cols;
             let row = i as u32 / cols;
 
-            target
-                .copy_from(
-                    &img.resize_to_fill(width, height, FilterType::Triangle)
-                        .into_rgba8(),
-                    col * width,
-                    row * height,
-                )
-                .unwrap();
+            target.copy_from(
+                &img.resize_to_fill(width, height, FilterType::Triangle)
+                    .into_rgba8(),
+                col * width,
+                row * height,
+            )?;
         }
 
         let img = &DynamicImage::ImageRgba8(target);
@@ -219,22 +221,27 @@ impl TextureLoader {
 
         format.extent = ImageExtent2D::new(img.dimensions().0, img.dimensions().1);
 
-        data
+        Ok(data)
     }
 
     fn load_default() -> Vec<u8> {
         Self::load_color(Color::WHITE)
     }
 
-    pub fn get_bytes(path: &TexturePath, format: &mut TextureFormat) -> Vec<u8> {
-        match path {
+    pub fn get_bytes(
+        path: &TexturePath,
+        format: &mut TextureFormat,
+    ) -> Result<Vec<u8>, ResourceError> {
+        let bytes = match path {
             TexturePath::Default => Self::load_default(),
-            TexturePath::File(filename) => Self::load_file(filename, format),
+            TexturePath::File(filename) => Self::load_file(filename, format)?,
             TexturePath::Bytes(items) => items.clone(),
-            TexturePath::Atlas(files, cols) => Self::load_atlas(files, *cols, format),
+            TexturePath::Atlas(files, cols) => Self::load_atlas(files, *cols, format)?,
             TexturePath::Color(color) => Self::load_color(*color),
             TexturePath::Colors(colors) => Self::load_colors(colors),
             TexturePath::Checker(color1, color2) => Self::load_checker(*color1, *color2),
-        }
+        };
+
+        Ok(bytes)
     }
 }

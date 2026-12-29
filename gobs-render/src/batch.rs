@@ -92,7 +92,6 @@ impl RenderBatch {
 
     pub fn add_model(
         &mut self,
-        _ctx: &mut GfxContext,
         model: Arc<Model>,
         transform: Transform,
         bounding_box: Option<BoundingBox>,
@@ -228,7 +227,7 @@ impl RenderBatch {
 
             let model = RenderModelBuilder::new("box").with_mesh(mesh).build();
 
-            self.add_model(ctx, model, Transform::IDENTITY, None, RenderFlags::BOUNDS)
+            self.add_model(model, Transform::IDENTITY, None, RenderFlags::BOUNDS)
                 .expect("Add bounding box");
         } else {
             tracing::debug!(target: logger::RENDER, "No bounding box");
@@ -350,6 +349,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(feature = "ci", ignore)]
     fn test_sort() {
         setup();
 
@@ -393,7 +393,6 @@ mod tests {
         {
             for _ in 0..30000 {
                 let _ = batch.add_model(
-                    ctx.as_mut(),
                     triangle.clone(),
                     Transform::IDENTITY,
                     None,

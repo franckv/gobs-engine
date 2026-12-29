@@ -5,7 +5,7 @@ use tracing::Level;
 
 use gobs_core::{ImageExtent2D, Transform, logger};
 use gobs_render::{
-    GfxContext, Model, RenderBatch, RenderFlags, RenderMeshBuilder, RenderModelBuilder, Renderable,
+    Model, RenderBatch, RenderFlags, RenderMeshBuilder, RenderModelBuilder, Renderable,
 };
 use gobs_resource::{ResourceError, resource_manager};
 
@@ -148,12 +148,11 @@ impl Renderable for UIRenderer {
     #[tracing::instrument(target = "profile", skip_all, level = "trace")]
     fn draw(
         &self,
-        ctx: &mut GfxContext,
         batch: &mut RenderBatch,
         render_flags: RenderFlags,
     ) -> Result<(), ResourceError> {
         if let Some(model) = self.model.clone() {
-            batch.add_model(ctx, model, Transform::IDENTITY, None, render_flags)?;
+            batch.add_model(model, Transform::IDENTITY, None, render_flags)?;
 
             batch.add_extent_data(ImageExtent2D::new(self.width as u32, self.height as u32));
         }

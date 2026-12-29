@@ -4,7 +4,6 @@ use indexmap::IndexMap;
 
 use gobs_core::{ImageExtent2D, Transform};
 use gobs_graphics::{BoundingBox, Camera, Light};
-use gobs_render_hal::GfxContext;
 use gobs_resource::ResourceError;
 
 use crate::{Model, RenderBatch, Renderable, data::RenderFlags};
@@ -67,13 +66,11 @@ impl Snapshot {
 impl Renderable for Snapshot {
     fn draw(
         &self,
-        ctx: &mut GfxContext,
         batch: &mut RenderBatch,
         render_flags: RenderFlags,
     ) -> Result<(), ResourceError> {
         for (_, item) in &self.items {
             batch.add_model(
-                ctx,
                 item.model.clone(),
                 item.transform,
                 item.bounding_box,
@@ -115,7 +112,6 @@ impl<'a> SnapshotDelta<'a> {
 impl<'a> Renderable for SnapshotDelta<'a> {
     fn draw(
         &self,
-        ctx: &mut GfxContext,
         batch: &mut RenderBatch,
         render_flags: RenderFlags,
     ) -> Result<(), ResourceError> {
@@ -127,7 +123,6 @@ impl<'a> Renderable for SnapshotDelta<'a> {
             };
 
             batch.add_model(
-                ctx,
                 item.model.clone(),
                 old_item.transform.lerp(&item.transform, self.t),
                 item.bounding_box,

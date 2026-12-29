@@ -40,7 +40,7 @@ impl<'a> RenderBuilder<'a> {
     ) -> Result<&mut Self, RenderError> {
         tracing::debug!("Draw renderable: {:?}", ty);
         renderable
-            .draw(self.renderer.gfx.as_mut(), &mut self.batch, ty.into())
+            .draw(&mut self.batch, ty.into())
             .map_err(|_| RenderError::InvalidData)?;
 
         Ok(self)

@@ -113,6 +113,8 @@ pub enum ResourceError {
     ResourceNotReady,
     #[error("invalid data")]
     InvalidData,
+    #[error("image error")]
+    ImageError(#[from] image::ImageError),
 }
 
 pub trait ResourceProperties: Send {

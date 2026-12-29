@@ -523,7 +523,8 @@ where
 
                     if self.texture_view.is_none() {
                         let mut format = texture_properties.format.clone();
-                        let data = TextureLoader::get_bytes(&texture_properties.path, &mut format);
+                        let data = TextureLoader::get_bytes(&texture_properties.path, &mut format)
+                            .unwrap();
                         let size = format.extent.into();
                         let img = ColorImage::from_rgba_unmultiplied(size, &data);
                         let texture = ui.load_texture("texture-view", img, Default::default());
