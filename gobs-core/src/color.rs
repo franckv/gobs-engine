@@ -165,6 +165,17 @@ impl From<Color> for [u8; 4] {
     }
 }
 
+impl From<Color> for Vec<u8> {
+    fn from(val: Color) -> Self {
+        vec![
+            (val.r * 255.) as u8,
+            (val.g * 255.) as u8,
+            (val.b * 255.) as u8,
+            (val.a * 255.) as u8,
+        ]
+    }
+}
+
 impl From<Color> for Rgba<f32> {
     fn from(val: Color) -> Self {
         image::Rgba([val.r, val.g, val.b, val.a])

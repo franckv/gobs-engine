@@ -1,7 +1,10 @@
 use gobs_graphics::{MaterialConstantData, MaterialDataPropData};
 use gobs_resource::{ResourceHandle, ResourceProperties, ResourceType};
 
-use crate::{Material, Texture, material_system::MaterialBinding};
+use crate::{
+    material_system::MaterialBinding,
+    resources::{Material, Texture},
+};
 
 #[derive(Clone, Copy, Debug, Hash, Eq, PartialEq)]
 pub struct MaterialInstance;

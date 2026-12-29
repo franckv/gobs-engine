@@ -17,9 +17,12 @@ use gobs_core::{
     logger,
 };
 
-use crate::resource::{
-    Resource, ResourceError, ResourceHandle, ResourceLifetime, ResourceLoader, ResourceProperties,
-    ResourceState, ResourceType,
+use crate::{
+    resource::{
+        Resource, ResourceError, ResourceHandle, ResourceLifetime, ResourceLoader,
+        ResourceProperties, ResourceState, ResourceType,
+    },
+    store::ResourceStores,
 };
 
 pub type ResourceId = Key;
@@ -183,13 +186,14 @@ impl SharedResourceManager {
 
     #[track_caller]
     pub fn lock(&self) -> SharedResourceManagerGuard<'_> {
-        tracing::debug!(target: logger::SYNC, "Locking resource manager by {}", Location::caller());
+        let caller = Location::caller();
+        tracing::debug!(target: logger::SYNC, "Locking resource manager by {}", caller);
 
         #[cfg(debug_assertions)]
         let inner = self
             .inner
             .try_lock_for(Duration::from_secs(5))
-            .unwrap_or_else(|| panic!("Lock not released {}", Location::caller()));
+            .unwrap_or_else(|| panic!("Lock not released {}", caller));
 
         #[cfg(not(debug_assertions))]
         let inner = self.inner.lock();
@@ -202,6 +206,7 @@ pub struct ResourceManager {
     frames_in_flight: usize,
     registry: ResourceRegistry,
     loader: AnyMap,
+    stores: ResourceStores,
 }
 
 impl ResourceManager {
@@ -210,7 +215,16 @@ impl ResourceManager {
             frames_in_flight,
             registry: ResourceRegistry::default(),
             loader: AnyMap::default(),
+            stores: ResourceStores::new(frames_in_flight),
         }
+    }
+
+    pub fn stores(&self) -> &ResourceStores {
+        &self.stores
+    }
+
+    pub fn stores_mut(&mut self) -> &mut ResourceStores {
+        &mut self.stores
     }
 
     pub fn add<R: ResourceType + 'static>(

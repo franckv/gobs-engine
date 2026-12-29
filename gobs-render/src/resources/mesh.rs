@@ -1,6 +1,8 @@
-#[allow(clippy::module_inception)]
-mod mesh;
-mod mesh_loader;
+mod cache;
+mod types;
 
-pub use mesh::{Mesh, MeshData, MeshPrimitiveType, MeshProperties};
-pub use mesh_loader::MeshLoader;
+pub use cache::MeshLoader;
+pub use types::{
+    Mesh, MeshBackendData, MeshDescriptor, MeshPath, MeshPrimitiveType, MeshProperties,
+    MeshSourceData,
+};

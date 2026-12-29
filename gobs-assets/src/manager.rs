@@ -2,7 +2,7 @@ use gobs_core::{Color, logger};
 use gobs_graphics::MaterialDataPropData;
 use gobs_render::{
     BlendMode, Material, MaterialInstance, MaterialInstanceProperties, MaterialsConfig, Texture,
-    TextureProperties,
+    TextureDescriptor,
 };
 use gobs_resource::{ResourceHandle, ResourceLifetime, ResourceManager, resource_manager};
 
@@ -15,8 +15,9 @@ pub struct TextureManager {
 
 impl TextureManager {
     pub fn new(resource_manager: &mut ResourceManager) -> Self {
-        let default_texture = resource_manager.add(
-            TextureProperties::default(),
+        let default_texture = resource_manager.stores_mut().add(
+            TextureDescriptor::default(),
+            "default texture",
             ResourceLifetime::Static,
             false,
         );

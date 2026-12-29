@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use gobs_core::{ConfigReader as _, ImageExtent2D, config, logger};
 use gobs_render_graph::{FrameData, FrameGraph, PassId, RenderError};
 use gobs_render_hal::GfxContext;
-use gobs_render_material::PipelinesConfig;
+use gobs_resource::{cache::ResourceCache, resource_manager};
 
 use crate::{
     RenderBatch, RenderConfig,
@@ -11,6 +11,7 @@ use crate::{
         PassData, compute::ComputePass, material::MaterialPass, pass_loader::PassConfig,
         present::PresentPass,
     },
+    resources::{Mesh, MeshLoader, PipelinesConfig, Texture, TextureLoader},
 };
 
 struct FpsTimer {
@@ -43,6 +44,40 @@ impl FpsTimer {
     }
 }
 
+pub struct RenderCache {
+    pub(crate) mesh: ResourceCache<MeshLoader>,
+    pub(crate) texture: ResourceCache<TextureLoader>,
+}
+
+impl RenderCache {
+    pub fn new(gfx: &mut GfxContext) -> Self {
+        Self {
+            mesh: ResourceCache::new(MeshLoader::new(gfx), gfx.frames_in_flight()),
+            texture: ResourceCache::new(TextureLoader::new(gfx), gfx.frames_in_flight()),
+        }
+    }
+
+    fn update(&mut self, gfx: &mut GfxContext) {
+        self.mesh.update(gfx);
+        self.texture.update(gfx);
+
+        let mut resource_manager = resource_manager().lock();
+        let stores = resource_manager.stores_mut();
+
+        for handle in stores.drain_removed::<Mesh>() {
+            self.mesh.remove(handle);
+        }
+        for handle in stores.drain_removed::<Texture>() {
+            self.texture.remove(handle);
+        }
+    }
+
+    pub(crate) fn flush(&mut self, gfx: &mut GfxContext) {
+        self.mesh.flush(gfx);
+        self.texture.flush(gfx);
+    }
+}
+
 pub struct Renderer {
     pub graph: FrameGraph,
     pub gfx: Box<GfxContext>,
@@ -50,6 +85,7 @@ pub struct Renderer {
     pub frame_number: usize,
     passes: HashMap<PassId, PassData>,
     fps_timer: FpsTimer,
+    caches: RenderCache,
 }
 
 impl Renderer {
@@ -106,6 +142,8 @@ impl Renderer {
             })
             .collect();
 
+        let caches = RenderCache::new(gfx.as_mut());
+
         Self {
             graph,
             gfx,
@@ -113,11 +151,13 @@ impl Renderer {
             frame_number: 0,
             passes,
             fps_timer: FpsTimer::new(),
+            caches,
         }
     }
 
     pub fn update(&mut self, delta: f32) {
         self.fps_timer.update(delta);
+        self.caches.update(self.gfx.as_mut());
     }
 
     pub fn fps(&self) -> u32 {
@@ -143,7 +183,7 @@ impl Renderer {
 
     #[tracing::instrument(target = "profile", skip_all, level = "trace")]
     pub fn submit(&mut self, batch: &mut RenderBatch) -> Result<(), RenderError> {
-        assert!(!batch.recording, "Batch recording not finished");
+        batch.finish(self.gfx.as_mut(), &mut self.caches);
 
         tracing::debug!(target: logger::RENDER, "Submit render batch");
 

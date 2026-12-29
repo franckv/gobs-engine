@@ -1,32 +1,33 @@
 use std::sync::Arc;
 
-use gobs_graphics::{MeshGeometry, MeshPath, VertexAttribute};
+use gobs_graphics::{MeshGeometry, VertexAttribute};
 use gobs_render_hal::Handle;
-use gobs_resource::{ResourceProperties, ResourceType};
+use gobs_resource::store::ResourceType;
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug)]
 pub struct Mesh;
 
 impl ResourceType for Mesh {
-    type ResourceData = MeshData;
-    type ResourceProperties = MeshProperties;
+    type ResourceDescriptor = MeshDescriptor;
 }
 
 #[derive(Clone, Debug)]
-pub struct MeshProperties {
+pub enum MeshPath {
+    Default,
+    File(String),
+    Mesh(Arc<MeshGeometry>),
+    Bytes((Vec<u8>, Vec<u32>)),
+}
+
+#[derive(Clone, Debug)]
+pub struct MeshDescriptor {
     pub name: String,
     pub path: MeshPath,
     pub vertex_attributes: VertexAttribute,
     pub layer: u32,
 }
 
-impl ResourceProperties for MeshProperties {
-    fn name(&self) -> &str {
-        &self.name
-    }
-}
-
-impl MeshProperties {
+impl MeshDescriptor {
     pub fn with_geometry(
         name: &str,
         geometry: Arc<MeshGeometry>,
@@ -57,15 +58,28 @@ impl MeshProperties {
     }
 }
 
+pub struct MeshSourceData {
+    pub(crate) vertices: Vec<u8>,
+    pub(crate) indices: Vec<u32>,
+    pub(crate) vertex_attributes: VertexAttribute,
+    pub(crate) layer: u32,
+}
+
 #[derive(Clone, Copy, Debug)]
 pub enum MeshPrimitiveType {
     Triangle,
 }
 
-#[derive(Clone)]
-pub struct MeshData {
+#[derive(Clone, Debug)]
+pub struct MeshProperties {
     pub ty: MeshPrimitiveType,
+    pub index_len: usize,
+    pub vertex_attributes: VertexAttribute,
+    pub layer: u32,
+}
+
+#[derive(Clone, Debug)]
+pub struct MeshBackendData {
     pub vertex_view: Handle,
     pub index_view: Handle,
-    pub index_len: usize,
 }

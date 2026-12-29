@@ -2,11 +2,16 @@
 mod tests {
     use gobs_core::{ConfigWriter as _, GobsConfig, ImageExtent2D, ImageFormat, config_service};
     use gobs_render_hal::{GfxContext, ImageUsage, RenderHalConfig};
-    use gobs_render_material::{Material, MaterialLoader, Pipeline, PipelineLoader};
     use gobs_resource::{SharedResourceManager, resource_manager_service};
     use gobs_vulkan::hal::VulkanHAL;
 
-    use crate::{MaterialInstance, MaterialInstanceLoader, RenderConfig, Texture, TextureLoader};
+    use crate::{
+        RenderConfig,
+        resources::{
+            Material, MaterialInstance, MaterialInstanceLoader, MaterialLoader, Pipeline,
+            PipelineLoader,
+        },
+    };
 
     fn setup() -> Box<GfxContext> {
         let config = GobsConfig::default();
@@ -14,15 +19,13 @@ mod tests {
         config.register::<RenderHalConfig>();
         config_service().init_local(config);
 
-        let mut ctx = VulkanHAL::create_hal("harness", None, true);
+        let ctx = VulkanHAL::create_hal("harness", None, true);
 
         let resource_manager = SharedResourceManager::new(ctx.frames_in_flight());
 
         {
             let mut resource_manager = resource_manager.lock();
 
-            let texture_loader = TextureLoader::new(ctx.as_mut());
-            resource_manager.register_resource::<Texture, GfxContext>(texture_loader);
             let pipeline_loader = PipelineLoader::new();
             resource_manager.register_resource::<Pipeline, GfxContext>(pipeline_loader);
             let material_loader = MaterialLoader::new();

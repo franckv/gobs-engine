@@ -8,9 +8,13 @@ use gobs_render_hal::{
     BindingGroupLayout, BindingGroupType, CommandBuffer, DescriptorStage, DescriptorType, Handle,
     RenderHAL, UniformBuffer, UniformData as _,
 };
-use gobs_render_material::{RenderFlags, SceneData, SceneDataLayout, SceneDataProp};
 
-use crate::{GfxContext, RenderError, job::RenderJob, render_object::RenderObject};
+use crate::{
+    GfxContext, RenderError,
+    data::{RenderFlags, SceneData, SceneDataLayout, SceneDataProp},
+    job::RenderJob,
+    render_object::RenderObject,
+};
 
 const SCENE_DATA_SIZE: usize = 256;
 

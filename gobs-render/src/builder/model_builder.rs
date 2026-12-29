@@ -1,10 +1,12 @@
 use std::sync::Arc;
 
-use gobs_graphics::{Bounded as _, BoundingBox, MeshPath, VertexAttribute};
-use gobs_render_material::Material;
+use gobs_graphics::{Bounded as _, BoundingBox, VertexAttribute};
 use gobs_resource::{ResourceHandle, resource_manager};
 
-use crate::{MaterialInstance, Mesh, Model, ModelId};
+use crate::{
+    Mesh, Model, ModelId,
+    resources::{Material, MaterialInstance, MeshPath},
+};
 
 pub struct RenderModelBuilder<'a> {
     name: &'a str,
@@ -29,9 +31,10 @@ impl<'a> RenderModelBuilder<'a> {
             let resource_manager = resource_manager().lock();
 
             let mesh_properties = &resource_manager
-                .get(&mesh)
+                .stores()
+                .get(mesh)
                 .expect("Mesh not registered")
-                .properties;
+                .0;
 
             match &mesh_properties.path {
                 MeshPath::Mesh(geometry) => {
@@ -57,11 +60,12 @@ impl<'a> RenderModelBuilder<'a> {
             if let Some((mesh, material_instance)) = self.meshes.last_mut() {
                 *material_instance = Some(material);
 
-                let mesh_properties = &resource_manager
-                    .get(mesh)
+                let mesh_descriptor = &resource_manager
+                    .stores()
+                    .get(*mesh)
                     .expect("Mesh not registered")
-                    .properties;
-                debug_assert_eq!(mesh_properties.vertex_attributes, vertex_attributes);
+                    .0;
+                debug_assert_eq!(mesh_descriptor.vertex_attributes, vertex_attributes);
             } else {
                 panic!("Missing mesh in model");
             }

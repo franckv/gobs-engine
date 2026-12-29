@@ -103,6 +103,21 @@ impl<R: ResourceType> ResourceStore<R> {
             entry.version += 1;
         }
     }
+
+    fn drain_removed(&mut self) -> impl Iterator<Item = ResourceHandle<R>> {
+        self.removed.drain(..)
+    }
+
+    fn values(&self) -> impl Iterator<Item = ResourceInfo<'_, R>> {
+        self.entries.iter().map(|(key, entry)| ResourceInfo {
+            handle: ResourceHandle::new(key),
+            name: &entry.name,
+            descriptor: &entry.descriptor,
+            version: entry.version,
+            lifetime: entry.lifetime,
+            life: entry.life,
+        })
+    }
 }
 
 impl<R: ResourceType> AnyStore for ResourceStore<R> {
@@ -136,6 +151,15 @@ struct Entry<R: ResourceType> {
     life: usize,
 }
 
+pub struct ResourceInfo<'a, R: ResourceType> {
+    pub name: &'a str,
+    pub handle: ResourceHandle<R>,
+    pub descriptor: &'a R::ResourceDescriptor,
+    pub version: u64,
+    pub lifetime: ResourceLifetime,
+    pub life: usize,
+}
+
 pub struct ResourceStores {
     frames_in_flight: usize,
     stores: HashMap<TypeId, Box<dyn AnyStore>>,
@@ -162,6 +186,12 @@ impl ResourceStores {
             .any_mut()
             .downcast_mut::<ResourceStore<R>>()
             .unwrap()
+    }
+
+    pub fn values<R: ResourceType>(&self) -> impl Iterator<Item = ResourceInfo<'_, R>> {
+        self.store::<R>()
+            .into_iter()
+            .flat_map(|store| store.values())
     }
 
     pub fn add<R: ResourceType>(
@@ -197,6 +227,10 @@ impl ResourceStores {
 
     pub fn remove<R: ResourceType>(&mut self, handle: ResourceHandle<R>) {
         self.store_mut().remove(handle);
+    }
+
+    pub fn drain_removed<R: ResourceType>(&mut self) -> impl Iterator<Item = ResourceHandle<R>> {
+        self.store_mut().drain_removed()
     }
 
     pub fn update(&mut self) {

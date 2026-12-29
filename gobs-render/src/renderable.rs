@@ -1,8 +1,7 @@
 use gobs_render_hal::GfxContext;
-use gobs_render_material::RenderFlags;
 use gobs_resource::ResourceError;
 
-use crate::RenderBatch;
+use crate::{RenderBatch, data::RenderFlags};
 
 pub trait Renderable {
     fn draw(

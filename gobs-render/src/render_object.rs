@@ -3,7 +3,8 @@ use std::{cmp::Ordering, sync::Arc};
 use gobs_core::Transform;
 use gobs_graphics::VertexAttribute;
 use gobs_render_hal::Handle;
-use gobs_render_material::{MaterialRenderData, RenderFlags};
+
+use crate::{data::RenderFlags, material_system::MaterialRenderData};
 
 pub struct RenderObject {
     pub model: Arc<String>,

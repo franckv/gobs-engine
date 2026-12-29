@@ -1,8 +1,7 @@
 use gobs_core::logger;
 use gobs_render_graph::RenderError;
-use gobs_render_material::RenderFlags;
 
-use crate::{RenderBatch, Renderable, Renderer};
+use crate::{RenderBatch, Renderable, Renderer, data::RenderFlags};
 
 #[derive(Clone, Copy, Debug)]
 pub enum RenderType {
@@ -61,8 +60,6 @@ impl<'a> RenderBuilder<'a> {
     }
 
     pub fn build(mut self) -> Result<(), RenderError> {
-        self.batch.finish(self.renderer.gfx.as_mut());
-
         self.renderer.submit(&mut self.batch)?;
 
         tracing::trace!(target: logger::RENDER, "End render");

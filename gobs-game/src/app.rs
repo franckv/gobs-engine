@@ -15,9 +15,9 @@ use gobs_core::{
 };
 use gobs_egui::{UIContext, UIRenderer};
 use gobs_render::{
-    GfxContext, Material, MaterialInstance, MaterialInstanceLoader, MaterialLoader, Mesh,
-    MeshLoader, Pipeline, PipelineLoader, RenderBuilder, RenderConfig, RenderError,
-    RenderHalConfig, RenderType, Renderer, Snapshot, SnapshotDelta, Texture, TextureLoader,
+    GfxContext, Material, MaterialInstance, MaterialInstanceLoader, MaterialLoader, Pipeline,
+    PipelineLoader, RenderBuilder, RenderConfig, RenderError, RenderHalConfig, RenderType,
+    Renderer, Snapshot, SnapshotDelta,
 };
 use gobs_resource::{SharedResourceManager, resource_manager, resource_manager_service};
 use gobs_vulkan::hal::VulkanHAL;
@@ -213,12 +213,6 @@ where
         {
             let mut resource_manager = resource_manager.lock();
 
-            let texture_loader = TextureLoader::new(gfx);
-            resource_manager.register_resource::<Texture, GfxContext>(texture_loader);
-
-            let mesh_loader = MeshLoader::new(gfx);
-            resource_manager.register_resource::<Mesh, GfxContext>(mesh_loader);
-
             let pipeline_loader = PipelineLoader::new();
             resource_manager.register_resource::<Pipeline, GfxContext>(pipeline_loader);
 
@@ -254,15 +248,17 @@ where
 
     #[tracing::instrument(target = "profile", skip_all, level = "trace")]
     fn update_frame(renderer: &mut Renderer, delta: f32) {
+        {
+            let mut resource_manager = resource_manager().lock();
+
+            resource_manager.update::<Pipeline, GfxContext>(renderer.gfx.as_mut());
+            resource_manager.update::<Material, GfxContext>(renderer.gfx.as_mut());
+            resource_manager.update::<MaterialInstance, GfxContext>(renderer.gfx.as_mut());
+
+            resource_manager.stores_mut().update();
+        }
+
         renderer.update(delta);
-
-        let mut resource_manager = resource_manager().lock();
-
-        resource_manager.update::<Texture, GfxContext>(renderer.gfx.as_mut());
-        resource_manager.update::<Mesh, GfxContext>(renderer.gfx.as_mut());
-        resource_manager.update::<Pipeline, GfxContext>(renderer.gfx.as_mut());
-        resource_manager.update::<Material, GfxContext>(renderer.gfx.as_mut());
-        resource_manager.update::<MaterialInstance, GfxContext>(renderer.gfx.as_mut());
     }
 
     #[tracing::instrument(target = "profile", skip_all, level = "trace")]

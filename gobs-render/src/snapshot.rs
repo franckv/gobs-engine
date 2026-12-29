@@ -5,10 +5,9 @@ use indexmap::IndexMap;
 use gobs_core::{ImageExtent2D, Transform};
 use gobs_graphics::{BoundingBox, Camera, Light};
 use gobs_render_hal::GfxContext;
-use gobs_render_material::RenderFlags;
 use gobs_resource::ResourceError;
 
-use crate::{Model, RenderBatch, Renderable};
+use crate::{Model, RenderBatch, Renderable, data::RenderFlags};
 
 #[derive(Clone)]
 pub struct SnapshotItem {

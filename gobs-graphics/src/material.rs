@@ -1,5 +1,7 @@
 use serde::{Deserialize, Serialize};
 
+use crate::TextureDataProp;
+
 #[derive(Clone, Debug, Default)]
 pub struct MaterialConstantData {
     pub diffuse_color: [f32; 4],
@@ -10,6 +12,17 @@ pub struct MaterialConstantData {
     pub normal_index: u32,
     pub emission_index: u32,
     pub specular_index: u32,
+}
+
+impl MaterialConstantData {
+    pub fn texture_index(&self, prop: TextureDataProp) -> u32 {
+        match prop {
+            TextureDataProp::Diffuse => self.diffuse_index,
+            TextureDataProp::Normal => self.normal_index,
+            TextureDataProp::Emission => self.emission_index,
+            TextureDataProp::Specular => self.specular_index,
+        }
+    }
 }
 
 // TODO: Opacity, Glossiness, ...
@@ -36,4 +49,15 @@ pub enum MaterialDataPropData {
     NormalIndex(u32),
     EmissionIndex(u32),
     SpecularIndex(u32),
+}
+
+impl MaterialDataPropData {
+    pub fn texture_index(prop: TextureDataProp, index: u32) -> Self {
+        match prop {
+            TextureDataProp::Diffuse => Self::DiffuseIndex(index),
+            TextureDataProp::Normal => Self::NormalIndex(index),
+            TextureDataProp::Emission => Self::EmissionIndex(index),
+            TextureDataProp::Specular => Self::SpecularIndex(index),
+        }
+    }
 }

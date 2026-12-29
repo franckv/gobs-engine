@@ -14,8 +14,8 @@ use gobs_resource::{
 };
 
 use crate::{
-    Material, MaterialProperties,
     data::{SceneDataLayout, SceneDataProp},
+    resources::{Material, MaterialProperties},
 };
 
 #[derive(Debug, Deserialize)]

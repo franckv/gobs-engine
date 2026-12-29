@@ -10,10 +10,10 @@ use gltf::{
 use gobs_core::{
     Color, ConfigReader as _, ImageExtent2D, SamplerFilter, Transform, config, logger,
 };
-use gobs_graphics::{MeshGeometry, TextureType, VertexData};
+use gobs_graphics::{MeshGeometry, VertexData};
 use gobs_render::{
     BlendMode, MaterialInstance, Mesh, Model, RenderMeshBuilder, RenderModelBuilder,
-    TextureProperties,
+    TextureDescriptor, TextureType,
 };
 use gobs_resource::{ResourceHandle, ResourceLifetime, resource_manager};
 use gobs_scene::{
@@ -246,75 +246,27 @@ impl GLTFLoader {
             );
 
             let texture_format = config().get_image_format(GltfConfig::TextureFormat);
-            match data.format {
-                image::Format::R8G8B8A8 => {
-                    let mut properties = TextureProperties::with_data(
-                        &name,
-                        texture_format,
-                        data.pixels.clone(),
-                        ImageExtent2D::new(data.width, data.height),
-                    );
-                    properties.format.mag_filter = mag_filter;
-                    properties.format.min_filter = min_filter;
-
-                    let handle =
-                        resource_manager()
-                            .lock()
-                            .add(properties, ResourceLifetime::Static, false);
-
-                    self.material_manager.add_texture(handle);
-                }
-                image::Format::R8G8B8 => {
-                    let mut pixels = vec![];
-                    for (i, pixel) in data.pixels.iter().enumerate() {
-                        pixels.push(*pixel);
-                        if i % 3 == 2 {
-                            pixels.push(255);
-                        }
-                    }
-
-                    let mut properties = TextureProperties::with_data(
+            match Self::to_rgba8(data) {
+                Some(pixels) => {
+                    let descriptor = TextureDescriptor::with_data(
                         &name,
                         texture_format,
                         pixels,
                         ImageExtent2D::new(data.width, data.height),
-                    );
-                    properties.format.mag_filter = mag_filter;
-                    properties.format.min_filter = min_filter;
+                    )
+                    .with_ty(ty)
+                    .with_filters(mag_filter, min_filter);
 
-                    let handle =
-                        resource_manager()
-                            .lock()
-                            .add(properties, ResourceLifetime::Static, false);
-
-                    self.material_manager.add_texture(handle);
-                }
-                image::Format::R8 => {
-                    let mut pixels = vec![];
-                    for pixel in &data.pixels {
-                        pixels.push(*pixel);
-                        pixels.push(*pixel);
-                        pixels.push(*pixel);
-                        pixels.push(255);
-                    }
-
-                    let mut properties = TextureProperties::with_data(
+                    let handle = resource_manager().lock().stores_mut().add(
+                        descriptor,
                         &name,
-                        texture_format,
-                        pixels,
-                        ImageExtent2D::new(data.width, data.height),
+                        ResourceLifetime::Static,
+                        false,
                     );
-                    properties.format.mag_filter = mag_filter;
-                    properties.format.min_filter = min_filter;
-
-                    let handle =
-                        resource_manager()
-                            .lock()
-                            .add(properties, ResourceLifetime::Static, false);
 
                     self.material_manager.add_texture(handle);
                 }
-                _ => {
+                None => {
                     self.material_manager.add_default_texture();
                     tracing::warn!(target: logger::RESOURCES,"Unsupported image format: {:?}", data.format)
                 }
@@ -325,6 +277,22 @@ impl GLTFLoader {
             "{} textures loaded",
             self.material_manager.texture_manager.textures.len()
         );
+    }
+
+    fn to_rgba8(data: &image::Data) -> Option<Vec<u8>> {
+        match data.format {
+            image::Format::R8G8B8A8 => Some(data.pixels.clone()),
+            image::Format::R8G8B8 => Some(
+                data.pixels
+                    .as_chunks::<3>()
+                    .0
+                    .iter()
+                    .flat_map(|p| [p[0], p[1], p[2], 255])
+                    .collect(),
+            ),
+            image::Format::R8 => Some(data.pixels.iter().flat_map(|&p| [p, p, p, 255]).collect()),
+            _ => None,
+        }
     }
 
     fn into_blend_mode(alpha: AlphaMode) -> BlendMode {

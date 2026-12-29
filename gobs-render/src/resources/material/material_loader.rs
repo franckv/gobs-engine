@@ -4,12 +4,9 @@ use gobs_resource::{
     ResourceRegistry, {ResourceError, ResourceHandle, ResourceLoader, ResourceProperties},
 };
 
-use crate::{
-    MaterialProperties,
-    resources::{
-        Pipeline, PipelineProperties,
-        material::material::{Material, MaterialData},
-    },
+use crate::resources::{
+    MaterialProperties, Pipeline, PipelineProperties,
+    material::material::{Material, MaterialData},
 };
 
 pub struct MaterialLoader;

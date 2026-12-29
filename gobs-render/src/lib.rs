@@ -3,6 +3,7 @@ mod builder;
 mod config;
 mod data;
 mod job;
+mod material_system;
 mod model;
 mod pass;
 mod render_object;
@@ -20,11 +21,6 @@ pub use gobs_render_hal::{
     GfxContext, Handle, ImageLayout, ObjectDataLayout, ObjectDataProp, Rect2D, RenderHAL,
     RenderHalConfig, UniformData, UniformLayout, Viewport,
 };
-pub use gobs_render_material::{
-    Material, MaterialInstance, MaterialInstanceLoader, MaterialInstanceProperties, MaterialLoader,
-    MaterialsConfig, Pipeline, PipelineLoader, RenderFlags, Texture, TextureLoader,
-    TextureProperties, TextureUpdate,
-};
 
 pub use batch::RenderBatch;
 pub use builder::{
@@ -32,8 +28,13 @@ pub use builder::{
     RenderTextureBuilder, RenderType,
 };
 pub use config::RenderConfig;
+pub use data::RenderFlags;
 pub use model::{Model, ModelId};
 pub use renderable::Renderable;
 pub use renderer::Renderer;
-pub use resources::{Mesh, MeshData, MeshLoader, MeshProperties};
+pub use resources::{
+    Material, MaterialInstance, MaterialInstanceLoader, MaterialInstanceProperties, MaterialLoader,
+    MaterialsConfig, Mesh, MeshProperties, Pipeline, PipelineLoader, Texture, TextureDescriptor,
+    TextureLoader, TextureType,
+};
 pub use snapshot::{Snapshot, SnapshotDelta};

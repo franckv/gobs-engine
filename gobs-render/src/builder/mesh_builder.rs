@@ -1,10 +1,12 @@
 use std::sync::Arc;
 
 use gobs_graphics::{MeshGeometry, VertexAttribute};
-use gobs_render_material::Material;
 use gobs_resource::{ResourceHandle, ResourceLifetime, resource_manager};
 
-use crate::{MaterialInstance, Mesh, MeshProperties};
+use crate::{
+    Mesh,
+    resources::{Material, MaterialInstance, MeshDescriptor},
+};
 
 pub struct RenderMeshBuilder<'a> {
     name: &'a str,
@@ -67,15 +69,15 @@ impl<'a> RenderMeshBuilder<'a> {
     }
 
     pub fn build(self) -> ResourceHandle<Mesh> {
-        let properties = match (self.geometry, self.bytes) {
-            (None, Some((vertices, indices))) => MeshProperties::with_bytes(
+        let descriptor = match (self.geometry, self.bytes) {
+            (None, Some((vertices, indices))) => MeshDescriptor::with_bytes(
                 self.name,
                 vertices,
                 indices,
                 self.vertex_attributes,
                 self.layer,
             ),
-            (Some(geometry), None) => MeshProperties::with_geometry(
+            (Some(geometry), None) => MeshDescriptor::with_geometry(
                 self.name,
                 geometry,
                 self.vertex_attributes,
@@ -86,7 +88,8 @@ impl<'a> RenderMeshBuilder<'a> {
 
         resource_manager()
             .lock()
-            .add(properties, self.lifetime, false)
+            .stores_mut()
+            .add(descriptor, self.name, self.lifetime, false)
     }
 
     fn get_vertex_attributes(

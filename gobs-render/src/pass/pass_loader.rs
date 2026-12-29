@@ -4,15 +4,18 @@ use serde::{Deserialize, Serialize};
 
 use gobs_render_graph::RenderPassType;
 use gobs_render_hal::{GfxContext, UniformData as _};
-use gobs_render_material::{Pipeline, RenderFlags, SceneDataLayout, SceneDataProp};
 use gobs_resource::{
     ResourceError,
     load::{self, AssetType},
     resource_manager,
 };
 
-use crate::pass::{
-    PassData, compute::ComputePassData, material::MaterialPassData, present::PresentPassData,
+use crate::{
+    data::{RenderFlags, SceneDataLayout, SceneDataProp},
+    pass::{
+        PassData, compute::ComputePassData, material::MaterialPassData, present::PresentPassData,
+    },
+    resources::Pipeline,
 };
 
 #[derive(Debug, Deserialize, Serialize)]

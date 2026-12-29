@@ -1,13 +1,12 @@
 use gobs_core::{Color, ImageExtent2D, ImageFormat};
-use gobs_graphics::TextureType;
 use gobs_resource::{ResourceHandle, ResourceLifetime, resource_manager};
 
-use crate::{Texture, TextureProperties};
+use crate::resources::{Texture, TextureDescriptor, TextureType};
 
 pub struct RenderTextureBuilder<'a> {
     name: &'a str,
     lifetime: ResourceLifetime,
-    properties: Option<TextureProperties>,
+    properties: Option<TextureDescriptor>,
 }
 
 impl<'a> RenderTextureBuilder<'a> {
@@ -30,7 +29,7 @@ impl<'a> RenderTextureBuilder<'a> {
     }
 
     pub fn diffuse(mut self, filename: &str, format: ImageFormat) -> Self {
-        let properties = TextureProperties::with_file(self.name, format, filename);
+        let properties = TextureDescriptor::with_file(self.name, format, filename);
 
         self.properties = Some(properties);
 
@@ -38,8 +37,8 @@ impl<'a> RenderTextureBuilder<'a> {
     }
 
     pub fn normal(mut self, filename: &str, format: ImageFormat) -> Self {
-        let mut properties = TextureProperties::with_file(self.name, format, filename);
-        properties.format.ty = TextureType::Normal;
+        let properties =
+            TextureDescriptor::with_file(self.name, format, filename).with_ty(TextureType::Normal);
 
         self.properties = Some(properties);
 
@@ -47,7 +46,7 @@ impl<'a> RenderTextureBuilder<'a> {
     }
 
     pub fn diffuse_atlas(mut self, filename: &[&str], format: ImageFormat, cols: usize) -> Self {
-        let properties = TextureProperties::with_atlas(self.name, format, filename, cols);
+        let properties = TextureDescriptor::with_atlas(self.name, format, filename, cols);
 
         self.properties = Some(properties);
 
@@ -55,7 +54,7 @@ impl<'a> RenderTextureBuilder<'a> {
     }
 
     pub fn normal_atlas(mut self, filename: &[&str], format: ImageFormat, cols: usize) -> Self {
-        let mut properties = TextureProperties::with_atlas(self.name, format, filename, cols);
+        let mut properties = TextureDescriptor::with_atlas(self.name, format, filename, cols);
         properties.format.ty = TextureType::Normal;
 
         self.properties = Some(properties);
@@ -69,7 +68,7 @@ impl<'a> RenderTextureBuilder<'a> {
         colors: &[Color],
         extent: ImageExtent2D,
     ) -> Self {
-        let properties = TextureProperties::with_colors(self.name, format, colors, extent);
+        let properties = TextureDescriptor::with_colors(self.name, format, colors, extent);
 
         self.properties = Some(properties);
 
@@ -77,8 +76,11 @@ impl<'a> RenderTextureBuilder<'a> {
     }
 
     pub fn build(self) -> ResourceHandle<Texture> {
-        resource_manager()
-            .lock()
-            .add(self.properties.unwrap(), ResourceLifetime::Static, false)
+        resource_manager().lock().stores_mut().add(
+            self.properties.unwrap(),
+            self.name,
+            ResourceLifetime::Static,
+            false,
+        )
     }
 }

@@ -7,7 +7,7 @@ use gobs_core::logger;
 use gobs_graphics::{Bounded, BoundingBox};
 use gobs_resource::ResourceHandle;
 
-use crate::{MaterialInstance, Mesh};
+use crate::{Mesh, resources::MaterialInstance};
 
 pub type ModelId = Uuid;
 

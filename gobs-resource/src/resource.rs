@@ -109,6 +109,8 @@ pub enum ResourceError {
     AllocationError(#[from] AllocationError),
     #[error("resource not found")]
     ResourceNotFound,
+    #[error("resource not ready")]
+    ResourceNotReady,
     #[error("invalid data")]
     InvalidData,
 }

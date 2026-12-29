@@ -1,8 +1,7 @@
 use gobs_graphics::MaterialDataPropData;
-use gobs_render_material::Material;
 use gobs_resource::{ResourceHandle, ResourceLifetime, resource_manager};
 
-use crate::{MaterialInstance, MaterialInstanceProperties, Texture};
+use crate::resources::{Material, MaterialInstance, MaterialInstanceProperties, Texture};
 
 pub struct RenderMaterialBuilder<'a> {
     name: &'a str,

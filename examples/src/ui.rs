@@ -8,7 +8,7 @@ use gobs::{
     core::Transform,
     game::{AppInfo, GobsContext},
     render::{Material, MaterialInstance, Mesh, Pipeline, Renderer, Texture, TextureLoader},
-    resource::{ResourceHandle, ResourceProperties, ResourceType, resource_manager},
+    resource::{ResourceHandle, ResourceProperties, ResourceType, resource_manager, store},
     scene::{
         components::{NodeId, NodeValue},
         graph::{node::Node, scenegraph::SceneGraph},
@@ -139,9 +139,12 @@ where
                         })
                         .body(|mut body| {
                             self.show_resource::<Texture>(&mut body, "Textures");
-                            self.show_resource::<Pipeline>(&mut body, "Pipelines");
-                            self.show_resource::<Material>(&mut body, "Materials");
-                            self.show_resource::<MaterialInstance>(&mut body, "Material instances");
+                            self.show_resource2::<Pipeline>(&mut body, "Pipelines");
+                            self.show_resource2::<Material>(&mut body, "Materials");
+                            self.show_resource2::<MaterialInstance>(
+                                &mut body,
+                                "Material instances",
+                            );
                             self.show_resource::<Mesh>(&mut body, "Meshes");
                         });
                 });
@@ -150,7 +153,35 @@ where
         self.show_resources = show_resources;
     }
 
-    fn show_resource<R: ResourceType + 'static>(&mut self, body: &mut TableBody, label: &str) {
+    fn show_resource<R: store::ResourceType + 'static>(
+        &mut self,
+        body: &mut TableBody,
+        label: &str,
+    ) {
+        let resource_manager = resource_manager().lock();
+
+        for resource in resource_manager.stores().values::<R>() {
+            body.row(10., |mut row| {
+                row.col(|ui| {
+                    ui.label(format!("{:?}", label));
+                });
+                row.col(|ui| {
+                    ui.label(format!("{:?}", resource.name));
+                });
+                row.col(|ui| {
+                    ui.label(format!("{:?}", resource.handle.id));
+                });
+                row.col(|ui| {
+                    ui.label(format!("{:?}", resource.lifetime));
+                });
+                row.col(|ui| {
+                    ui.label(format!("{:?}", resource.life));
+                });
+            });
+        }
+    }
+
+    fn show_resource2<R: ResourceType + 'static>(&mut self, body: &mut TableBody, label: &str) {
         let resource_manager = resource_manager().lock();
 
         for resource in resource_manager.values::<R>() {
@@ -465,14 +496,15 @@ where
         let (mesh, _) = &self.selected_mesh;
 
         if let Some(mesh) = mesh {
-            let mesh_props = &resource_manager
-                .get(mesh)
+            let mesh_props = resource_manager
+                .stores()
+                .get(*mesh)
                 .expect("Mesh not registered")
-                .properties;
+                .0;
             egui::CollapsingHeader::new("Mesh")
                 .default_open(true)
                 .show(ui, |ui| {
-                    ui.label(format!("Name: {}", mesh_props.name()));
+                    ui.label(format!("Name: {}", mesh_props.name));
                 });
         }
     }
@@ -487,16 +519,15 @@ where
             .open(&mut show_texture)
             .show(ui, |ui| {
                 if let Some(texture) = self.selected_texture {
-                    let texture_properties = &resource_manager.get(&texture).unwrap().properties;
+                    let texture_properties = resource_manager.stores().get(texture).unwrap().0;
 
                     if self.texture_view.is_none() {
                         let mut format = texture_properties.format.clone();
+                        let data = TextureLoader::get_bytes(&texture_properties.path, &mut format);
                         let size = format.extent.into();
-                        TextureLoader::get_bytes(&texture_properties.path, &mut format, |data| {
-                            let img = ColorImage::from_rgba_unmultiplied(size, data);
-                            let texture = ui.load_texture("texture-view", img, Default::default());
-                            self.texture_view = Some(texture);
-                        });
+                        let img = ColorImage::from_rgba_unmultiplied(size, &data);
+                        let texture = ui.load_texture("texture-view", img, Default::default());
+                        self.texture_view = Some(texture);
                     };
                     let texture = self.texture_view.as_ref().unwrap();
                     ui.image((texture.id(), texture.resolution_vec2()));
@@ -535,11 +566,12 @@ where
                     }
                     for texture in &mat_instance_props.textures {
                         let texture_props = &resource_manager
-                            .get(texture)
+                            .stores()
+                            .get(*texture)
                             .expect("Texture not registered")
-                            .properties;
+                            .0;
 
-                        ui.label(format!("  Name: {}", texture_props.name(),));
+                        ui.label(format!("  Name: {}", texture_props.name));
                         ui.label(format!("  Id: {:?}", texture.id));
                         if ui.button("").clicked() {
                             self.show_texture = !self.show_texture;

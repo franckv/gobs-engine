@@ -5,7 +5,7 @@ use egui::{ColorImage, TextureId, TexturesDelta, epaint::ImageDelta};
 use gobs_core::{ImageExtent2D, ImageFormat, logger};
 use gobs_render::{
     Material, MaterialInstance, MaterialInstanceProperties, MaterialsConfig, Texture,
-    TextureProperties, TextureUpdate as _,
+    TextureDescriptor,
 };
 use gobs_resource::{ResourceHandle, ResourceLifetime, resource_manager};
 
@@ -87,7 +87,7 @@ impl TextureManager {
         {
             let textures = material.properties.textures.clone();
             for texture in textures {
-                resource_manager.schedule_removal(&texture);
+                resource_manager.stores_mut().remove(texture);
             }
             resource_manager.schedule_removal(&handle);
         }
@@ -102,50 +102,36 @@ impl TextureManager {
 
     fn patch_font(&mut self, id: TextureId, img: &ImageDelta) {
         tracing::debug!(target: logger::UI, "Patching texture");
-        let texture = self.patch_texture(
+        self.patch_texture(
             self.font_texture
                 .get(&id)
                 .cloned()
                 .expect("Cannot update unallocated texture"),
             img,
         );
-
-        let material_properties =
-            MaterialInstanceProperties::new("font", self.material).textures(&[texture]);
-
-        let mut resource_manager = resource_manager().lock();
-
-        let material_instance = resource_manager.add::<MaterialInstance>(
-            material_properties,
-            ResourceLifetime::Static,
-            false,
-        );
-
-        let prev = std::mem::replace(self.font_texture.get_mut(&id).unwrap(), material_instance);
-        resource_manager.schedule_removal(&prev);
     }
 
     fn decode_image(&self, color: &ColorImage) -> ResourceHandle<Texture> {
         let bytes: Vec<u8> = bytemuck::cast_slice(color.pixels()).to_vec();
+        let name = "Font texture";
 
-        let texture_properties = TextureProperties::with_data(
-            "Font texture",
+        let texture_properties = TextureDescriptor::with_data(
+            name,
             ImageFormat::R8g8b8a8Srgb,
             bytes,
             ImageExtent2D::new(color.width() as u32, color.height() as u32),
         );
 
-        resource_manager()
-            .lock()
-            .add(texture_properties, ResourceLifetime::Static, false)
+        resource_manager().lock().stores_mut().add(
+            texture_properties,
+            name,
+            ResourceLifetime::Static,
+            false,
+        )
     }
 
     #[tracing::instrument(target = "profile", skip_all, level = "trace")]
-    fn patch_texture(
-        &self,
-        material: ResourceHandle<MaterialInstance>,
-        img: &ImageDelta,
-    ) -> ResourceHandle<Texture> {
+    fn patch_texture(&self, material: ResourceHandle<MaterialInstance>, img: &ImageDelta) {
         match &img.image {
             egui::ImageData::Color(color) => {
                 let bytes: &[u8] = bytemuck::cast_slice(color.pixels());
@@ -168,24 +154,21 @@ impl TextureManager {
                     .expect("UI material not registered")
                     .properties
                     .textures[0];
-                let handle = resource_manager
-                    .replace(&texture)
-                    .expect("UI texture not registered");
-                let texture = resource_manager
-                    .get_mut(&handle)
-                    .expect("UI texture image not registered");
-                tracing::trace!(target: logger::UI,
-                    "Patching texture original size: {:?}",
-                    texture.properties.format.extent
-                );
 
-                texture.patch(
-                    pos[0] as u32,
-                    pos[1] as u32,
-                    color.width() as u32,
-                    color.height() as u32,
-                    bytes,
-                )
+                resource_manager.stores_mut().modify(texture, |desc| {
+                    tracing::trace!(target: logger::UI,
+                        "Patching texture original size: {:?}",
+                        desc.format.extent
+                    );
+
+                    desc.patch(
+                        pos[0] as u32,
+                        pos[1] as u32,
+                        color.width() as u32,
+                        color.height() as u32,
+                        bytes,
+                    )
+                });
             }
         }
     }
