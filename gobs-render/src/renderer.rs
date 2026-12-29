@@ -3,15 +3,15 @@ use std::collections::HashMap;
 use gobs_core::{ConfigReader as _, ImageExtent2D, config, logger};
 use gobs_render_graph::{FrameData, FrameGraph, PassId, RenderError};
 use gobs_render_hal::GfxContext;
-use gobs_resource::{cache::ResourceCache, resource_manager};
 
 use crate::{
     RenderBatch, RenderConfig,
+    cache::RenderCache,
     pass::{
         PassData, compute::ComputePass, material::MaterialPass, pass_loader::PassConfig,
         present::PresentPass,
     },
-    resources::{Mesh, MeshLoader, PipelinesConfig, Texture, TextureLoader},
+    resources::PipelinesConfig,
 };
 
 struct FpsTimer {
@@ -41,40 +41,6 @@ impl FpsTimer {
 
     pub fn fps(&self) -> u32 {
         self.fps
-    }
-}
-
-pub struct RenderCache {
-    pub(crate) mesh: ResourceCache<MeshLoader>,
-    pub(crate) texture: ResourceCache<TextureLoader>,
-}
-
-impl RenderCache {
-    pub fn new(gfx: &mut GfxContext) -> Self {
-        Self {
-            mesh: ResourceCache::new(MeshLoader::new(gfx), gfx.frames_in_flight()),
-            texture: ResourceCache::new(TextureLoader::new(gfx), gfx.frames_in_flight()),
-        }
-    }
-
-    fn update(&mut self, gfx: &mut GfxContext) {
-        self.mesh.update(gfx);
-        self.texture.update(gfx);
-
-        let mut resource_manager = resource_manager().lock();
-        let stores = resource_manager.stores_mut();
-
-        for handle in stores.drain_removed::<Mesh>() {
-            self.mesh.remove(handle);
-        }
-        for handle in stores.drain_removed::<Texture>() {
-            self.texture.remove(handle);
-        }
-    }
-
-    pub(crate) fn flush(&mut self, gfx: &mut GfxContext) {
-        self.mesh.flush(gfx);
-        self.texture.flush(gfx);
     }
 }
 

@@ -25,7 +25,7 @@ impl<D, P> ResourceState<D, P> {
     }
 }
 
-pub struct ResourceCacheEntry<L: ResourceLoader> {
+struct ResourceCacheEntry<L: ResourceLoader> {
     state: ResourceState<L::ResourceBackendData, L::ResourceProperties>,
     version: u64,
 }

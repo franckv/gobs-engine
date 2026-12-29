@@ -9,11 +9,11 @@ use gobs_resource::{ResourceError, ResourceHandle, ResourceManager, resource_man
 
 use crate::{
     RenderMeshBuilder, RenderModelBuilder,
+    cache::RenderCache,
     data::{RenderFlags, SceneData},
     material_system::{MaterialRenderData, MaterialSystem},
     model::Model,
     render_object::RenderObject,
-    renderer::RenderCache,
     resources::{Material, MaterialInstance, Pipeline},
 };
 
@@ -331,8 +331,8 @@ mod tests {
 
     use crate::{
         RenderBatch, RenderConfig, RenderMeshBuilder, RenderModelBuilder,
+        cache::RenderCache,
         data::RenderFlags,
-        renderer::RenderCache,
         resources::{
             Material, MaterialInstance, MaterialInstanceLoader, MaterialLoader, Pipeline,
             PipelineLoader,

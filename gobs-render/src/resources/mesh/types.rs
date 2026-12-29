@@ -70,6 +70,7 @@ pub enum MeshPrimitiveType {
     Triangle,
 }
 
+#[allow(dead_code)]
 #[derive(Clone, Debug)]
 pub struct MeshProperties {
     pub ty: MeshPrimitiveType,

@@ -9,8 +9,8 @@ use gobs_render_hal::{
 use gobs_resource::{ResourceError, ResourceHandle, ResourceManager, ResourceProperties as _};
 
 use crate::{
+    cache::RenderCache,
     data::{MaterialDataLayout, RenderFlags, SceneDataLayout, TextureDataLayout},
-    renderer::RenderCache,
     resources::{
         MaterialInstance, MaterialInstanceProperties, MaterialProperties, PipelineProperties,
         Texture, TextureBackendData,

@@ -1,5 +1,6 @@
 mod batch;
 mod builder;
+pub(crate) mod cache;
 mod config;
 mod data;
 mod job;
@@ -18,8 +19,8 @@ mod tests;
 pub use gobs_render_graph::RenderError;
 pub use gobs_render_hal::{
     BlendMode, BufferType, CommandBuffer, CommandQueueType, CullMode, DynamicStateElem, FrontFace,
-    GfxContext, Handle, ImageLayout, ObjectDataLayout, ObjectDataProp, Rect2D, RenderHAL,
-    RenderHalConfig, UniformData, UniformLayout, Viewport,
+    GfxContext, Handle, ImageLayout, ObjectDataLayout, ObjectDataProp, Rect2D, RenderHalConfig,
+    UniformData, Viewport,
 };
 
 pub use batch::RenderBatch;
@@ -34,7 +35,7 @@ pub use renderable::Renderable;
 pub use renderer::Renderer;
 pub use resources::{
     Material, MaterialInstance, MaterialInstanceLoader, MaterialInstanceProperties, MaterialLoader,
-    MaterialsConfig, Mesh, MeshProperties, Pipeline, PipelineLoader, Texture, TextureDescriptor,
-    TextureLoader, TextureType,
+    MaterialsConfig, Mesh, Pipeline, PipelineLoader, Texture, TextureDescriptor, TextureLoader,
+    TextureType,
 };
 pub use snapshot::{Snapshot, SnapshotDelta};
