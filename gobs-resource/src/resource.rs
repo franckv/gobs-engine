@@ -1,17 +1,14 @@
-use std::{fmt::Debug, hash::Hash, marker::PhantomData};
+use std::{fmt::Debug, hash::Hash, io, marker::PhantomData};
 
 use serde::Serialize;
 use thiserror::Error;
 
 use gobs_core::memory::recycler::AllocationError;
 
-use crate::{
-    load::LoadingError,
-    manager::{ResourceId, ResourceRegistry},
-};
+use crate::manager::{ResourceId, ResourceRegistry};
 
-#[allow(unused)]
-pub enum ResourceState<R: ResourceType> {
+#[expect(unused)]
+pub(crate) enum ResourceState<R: ResourceType> {
     Unloaded,
     Loading,
     Loaded(R::ResourceData),
@@ -103,8 +100,6 @@ impl<R: ResourceType> Resource<R> {
 
 #[derive(Error, Debug)]
 pub enum ResourceError {
-    #[error("resource loading error")]
-    ResourceLoadError(#[from] LoadingError),
     #[error("allocation error")]
     AllocationError(#[from] AllocationError),
     #[error("resource not found")]
@@ -113,8 +108,14 @@ pub enum ResourceError {
     ResourceNotReady,
     #[error("invalid data")]
     InvalidData,
-    #[error("image error")]
-    ImageError(#[from] image::ImageError),
+    #[error("asset not found")]
+    AssetNotFound(String),
+    #[error("io error")]
+    IOError(#[from] io::Error),
+    #[error("cannot load image")]
+    ImageLoadingError(#[from] image::ImageError),
+    #[error("generic load error")]
+    GenericError(String),
 }
 
 pub trait ResourceProperties: Send {

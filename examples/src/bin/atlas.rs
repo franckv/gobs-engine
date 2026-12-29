@@ -34,7 +34,7 @@ impl<Context: GobsContext> GobsGame for App<Context> {
     }
 
     async fn start(&mut self, ctx: &mut Context) {
-        self.init(ctx).await;
+        self.init(ctx).await.expect("init");
     }
 
     fn update(&mut self, ctx: &mut Context, delta: f32) {
@@ -90,31 +90,35 @@ impl<Context: GobsContext> GobsGame for App<Context> {
 }
 
 impl<Context: GobsContext> App<Context> {
-    async fn init(&mut self, ctx: &mut Context) {
-        ctx.load_material("materials.ron").await;
+    async fn init(&mut self, ctx: &mut Context) -> Result<(), AppError> {
+        ctx.load_material("materials.ron").await?;
 
+        let texture_name = "Atlas Diffuse";
         let diffuse_texture = ctx
-            .new_texture("Atlas Diffuse")
+            .new_texture(texture_name)
             .diffuse_atlas(
                 examples::ATLAS,
                 examples::DIFFUSE_FORMAT,
                 examples::ATLAS_COLS,
             )
-            .build();
+            .build()?;
+
+        let texture_name = "Atlas Normal";
         let normal_texture = ctx
-            .new_texture("Atlas Normal")
+            .new_texture(texture_name)
             .normal_atlas(
                 examples::ATLAS_N,
                 examples::NORMAL_FORMAT,
                 examples::ATLAS_COLS,
             )
-            .build();
+            .build()?;
 
+        let material_name = "normal";
         let material = ctx
             .new_material("atlas")
-            .from_base("normal")
+            .from_base(material_name)
             .with_textures(&[diffuse_texture, normal_texture])
-            .build();
+            .build()?;
 
         let mesh = ctx
             .new_mesh("cube")
@@ -137,6 +141,8 @@ impl<Context: GobsContext> App<Context> {
         self.scene
             .graph
             .insert(self.scene.graph.root, NodeValue::Model(cube), transform);
+
+        Ok(())
     }
 }
 

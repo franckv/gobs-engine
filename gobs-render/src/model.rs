@@ -29,7 +29,7 @@ impl Model {
     }
 
     pub fn dump(&self) -> String {
-        serde_json::to_string(&self).unwrap()
+        serde_json::to_string(&self).unwrap_or("Invalid model".to_string())
     }
 }
 

@@ -54,7 +54,9 @@ impl GLTFLoader {
     }
 
     fn load_scene(&mut self, doc: &Document) {
-        tracing::info!(target: logger::RESOURCES, "{} scenes found, default={}", doc.scenes().len(), doc.as_json().scene.unwrap());
+        tracing::info!(target: logger::RESOURCES, "{} scenes found, default={:?}",
+            doc.scenes().len(), doc.default_scene().map(|s| s.index()));
+
         for scene in doc.scenes() {
             for node in scene.nodes() {
                 self.add_node(self.scene.root, &node);
@@ -73,7 +75,10 @@ impl GLTFLoader {
             None => NodeValue::None,
         };
 
-        let node_key = self.scene.insert(parent, node_value, transform).unwrap();
+        let node_key = self
+            .scene
+            .insert(parent, node_value, transform)
+            .expect("Insert child node");
 
         for child in node.children() {
             self.add_node(node_key, &child);

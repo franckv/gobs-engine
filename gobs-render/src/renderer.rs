@@ -7,10 +7,7 @@ use gobs_render_hal::GfxContext;
 use crate::{
     RenderBatch, RenderConfig,
     cache::RenderCache,
-    pass::{
-        PassData, compute::ComputePass, material::MaterialPass, pass_loader::PassConfig,
-        present::PresentPass,
-    },
+    pass::{ComputePass, MaterialPass, PassConfig, PassData, PresentPass},
     resources::PipelinesConfig,
 };
 
@@ -21,7 +18,7 @@ struct FpsTimer {
 }
 
 impl FpsTimer {
-    pub fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Self {
             fps: 0,
             fps_time: 0.,
@@ -29,7 +26,7 @@ impl FpsTimer {
         }
     }
 
-    pub fn update(&mut self, delta: f32) {
+    pub(crate) fn update(&mut self, delta: f32) {
         self.fps_time += delta;
         self.fps_frames += 1;
         if self.fps_time >= 1. {
@@ -39,7 +36,7 @@ impl FpsTimer {
         }
     }
 
-    pub fn fps(&self) -> u32 {
+    pub(crate) fn fps(&self) -> u32 {
         self.fps
     }
 }
@@ -90,7 +87,7 @@ impl Renderer {
                     }
                 },
             )
-            .unwrap()
+            .expect("Load frame graph")
             } else {
                 FrameGraph::default()
             }

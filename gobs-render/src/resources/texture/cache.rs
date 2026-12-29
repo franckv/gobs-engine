@@ -49,7 +49,7 @@ impl ResourceLoader for TextureLoader {
         backend: &mut GfxContext,
         source: TextureSourceData,
     ) -> Result<(TextureBackendData, TextureProperties), ResourceError> {
-        let staging = self.uploader.begin(backend, source.data.len());
+        let staging = self.uploader.begin(backend, source.data.len())?;
 
         backend.upload_buffer(staging, &source.data, 0);
 
@@ -125,7 +125,7 @@ impl ResourceLoader for TextureLoader {
 }
 
 impl TextureLoader {
-    pub fn new(ctx: &mut GfxContext) -> Self {
+    pub(crate) fn new(ctx: &mut GfxContext) -> Self {
         Self {
             uploader: ResourceUploader::new(ctx),
         }
@@ -208,12 +208,14 @@ impl TextureLoader {
             let col = i as u32 % cols;
             let row = i as u32 / cols;
 
-            target.copy_from(
-                &img.resize_to_fill(width, height, FilterType::Triangle)
-                    .into_rgba8(),
-                col * width,
-                row * height,
-            )?;
+            target
+                .copy_from(
+                    &img.resize_to_fill(width, height, FilterType::Triangle)
+                        .into_rgba8(),
+                    col * width,
+                    row * height,
+                )
+                .map_err(|e| ResourceError::GenericError(e.to_string()))?;
         }
 
         let img = &DynamicImage::ImageRgba8(target);

@@ -2,7 +2,6 @@ use serde::Serialize;
 
 use gobs_core::data::data_buffer::DataBuffer;
 
-#[allow(unused)]
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Hash, Serialize)]
 pub enum AlignMode {
     Compact,
@@ -12,7 +11,6 @@ pub enum AlignMode {
     Std430,
 }
 
-#[allow(unused)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub enum Attribute {
     Bool,

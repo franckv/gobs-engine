@@ -1,10 +1,7 @@
-use std::collections::{HashMap, hash_map::Entry};
-
 use slotmap::SlotMap;
 use smallvec::SmallVec;
 
 use gobs_core::Transform;
-use gobs_render::ModelId;
 
 use crate::{
     components::{BoundingComponent, NodeId, NodeValue},
@@ -233,34 +230,6 @@ impl SceneGraph {
         }
 
         self.update(key, f);
-    }
-
-    pub fn visit_sorted<F>(&self, root: NodeId, f: &mut F)
-    where
-        F: FnMut(&Transform, &NodeValue),
-    {
-        let mut map: HashMap<ModelId, Vec<(Transform, NodeValue)>> = HashMap::new();
-
-        self.visit(root, &mut |node| {
-            if let NodeValue::Model(model) = &node.base.value {
-                let transform = node.global_transform;
-                match map.entry(model.id) {
-                    Entry::Occupied(mut entry) => {
-                        entry.get_mut().push((transform, node.base.value.clone()))
-                    }
-                    Entry::Vacant(entry) => {
-                        let values = vec![(transform, node.base.value.clone())];
-                        entry.insert(values);
-                    }
-                }
-            }
-        });
-
-        for model_id in map.keys() {
-            for (transform, node) in map.get(model_id).unwrap() {
-                f(transform, node);
-            }
-        }
     }
 }
 

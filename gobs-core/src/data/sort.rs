@@ -20,9 +20,7 @@ pub fn sort_bfs<T>(nodes: &[T], edges: &Vec<(usize, usize)>) -> Vec<usize> {
         }
     }
 
-    while !start.is_empty() {
-        let node = start.pop_front().unwrap();
-
+    while let Some(node) = start.pop_front() {
         sorted.push(node);
 
         for &i in &adjacent[node] {

@@ -14,7 +14,7 @@ pub trait CommandBuffer: Send {
     fn end(&mut self);
     fn begin_label(&mut self, label: &str);
     fn end_label(&mut self);
-    #[allow(clippy::too_many_arguments)]
+    #[expect(clippy::too_many_arguments)]
     fn begin_rendering(
         &mut self,
         hal: &dyn RenderHAL,

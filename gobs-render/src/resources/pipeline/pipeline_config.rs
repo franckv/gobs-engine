@@ -20,7 +20,7 @@ use crate::{
 };
 
 #[derive(Debug, Serialize, Deserialize)]
-pub struct PipelinesConfig {
+pub(crate) struct PipelinesConfig {
     compute_pipelines: HashMap<String, ComputePipelineConfig>,
     graphics_pipelines: HashMap<String, GraphicsPipelineConfig>,
 }
@@ -79,7 +79,7 @@ struct DepthConfig {
 }
 
 impl PipelinesConfig {
-    pub fn load_resources(ctx: &GfxContext, filename: &str) -> Result<(), ResourceError> {
+    pub(crate) fn load_resources(ctx: &GfxContext, filename: &str) -> Result<(), ResourceError> {
         let data = load::load_string_sync(filename, AssetType::RESOURCES)?;
 
         Self::load_resources_with_data(ctx, &data)

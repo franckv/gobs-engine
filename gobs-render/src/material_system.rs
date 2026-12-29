@@ -18,7 +18,7 @@ use crate::{
 };
 
 #[derive(Clone)]
-pub enum MaterialDataBinding {
+pub(crate) enum MaterialDataBinding {
     None,
     Binded(BindResource),
     Bindless(usize),
@@ -77,10 +77,10 @@ impl PartialOrd for MaterialRenderData {
 
 impl Eq for MaterialRenderData {}
 
-pub struct MaterialSystem;
+pub(crate) struct MaterialSystem;
 
 impl MaterialSystem {
-    pub fn get_material_data(
+    pub(crate) fn get_material_data(
         hal: &mut GfxContext,
         cache: &mut RenderCache,
         resource_manager: &mut ResourceManager,
@@ -237,7 +237,7 @@ impl MaterialSystem {
         resource
     }
 
-    pub fn get_material_binding(
+    pub(crate) fn get_material_binding(
         hal: &mut dyn RenderHAL,
         material_instance_properties: &mut MaterialInstanceProperties,
         material_properties: &MaterialProperties,

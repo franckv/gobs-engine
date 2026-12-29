@@ -386,7 +386,7 @@ impl Default for BoxPainting {
 }
 
 impl BoxPainting {
-    pub fn ui(&mut self, ui: &mut egui::Ui) {
+    pub(crate) fn ui(&mut self, ui: &mut egui::Ui) {
         ui.add(egui::Slider::new(&mut self.size.x, 0.0..=500.0).text("width"));
         ui.add(egui::Slider::new(&mut self.size.y, 0.0..=500.0).text("height"));
         ui.add(egui::Slider::new(&mut self.rounding, 0.0..=50.0).text("rounding"));
@@ -425,7 +425,7 @@ impl Default for CustomCollapsingHeader {
 }
 
 impl CustomCollapsingHeader {
-    pub fn ui(&mut self, ui: &mut egui::Ui) {
+    pub(crate) fn ui(&mut self, ui: &mut egui::Ui) {
         ui.label("Example of a collapsing header with custom header:");
 
         let id = ui.make_persistent_id("my_collapsing_header");
@@ -457,14 +457,14 @@ enum Action {
 struct Tree(Vec<Tree>);
 
 impl Tree {
-    pub fn demo() -> Self {
+    pub(crate) fn demo() -> Self {
         Self(vec![
             Self(vec![Self::default(); 4]),
             Self(vec![Self(vec![Self::default(); 2]); 3]),
         ])
     }
 
-    pub fn ui(&mut self, ui: &mut egui::Ui) -> Action {
+    pub(crate) fn ui(&mut self, ui: &mut egui::Ui) -> Action {
         self.ui_impl(ui, 0, "root")
     }
 }

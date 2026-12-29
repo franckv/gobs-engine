@@ -1,7 +1,4 @@
-use std::{
-    collections::{HashMap, hash_map},
-    sync::Arc,
-};
+use std::{collections::HashMap, sync::Arc};
 
 use glam::{Vec2, Vec3};
 use serde::Serialize;
@@ -14,7 +11,7 @@ use crate::{
     mesh::{Bounded, BoundingBox},
 };
 
-pub type MeshId = Uuid;
+pub(crate) type MeshId = Uuid;
 
 #[derive(Clone, Debug, Serialize)]
 pub struct MeshGeometry {
@@ -148,38 +145,22 @@ impl MeshBuilder {
         tracing::trace!(target: logger::RESOURCES, "Indexing {} vertices", self.vertices.len());
 
         let mut unique = HashMap::with_capacity(self.vertices.len());
-        let mut idx = 0;
-
-        let vertices = std::mem::take(&mut self.vertices)
+        self.vertices = std::mem::take(&mut self.vertices)
             .into_iter()
             .filter(|v| {
-                let (pos, tex, norm) = (v.position(), v.texture(), v.normal());
+                let key = (
+                    v.position().to_array().map(f32::to_bits),
+                    v.texture().to_array().map(f32::to_bits),
+                    v.normal().to_array().map(f32::to_bits),
+                );
 
-                let key = [
-                    pos.x.to_bits(),
-                    pos.y.to_bits(),
-                    pos.z.to_bits(),
-                    tex.x.to_bits(),
-                    tex.y.to_bits(),
-                    norm.x.to_bits(),
-                    norm.y.to_bits(),
-                    norm.z.to_bits(),
-                ];
+                let next = unique.len() as u32;
+                let idx = *unique.entry(key).or_insert(next);
+                self.indices.push(idx);
 
-                if let hash_map::Entry::Vacant(e) = unique.entry(key) {
-                    e.insert(idx);
-                    self.indices.push(idx);
-                    idx += 1;
-                    true
-                } else {
-                    let idx = unique.get(&key).unwrap();
-                    self.indices.push(*idx);
-                    false
-                }
+                idx == next
             })
-            .collect::<Vec<VertexData>>();
-
-        self.vertices = vertices;
+            .collect();
 
         tracing::debug!(target: logger::RESOURCES, "Autoindex {} vertices, {} indices", self.vertices.len(), self.indices.len());
 
@@ -282,5 +263,44 @@ impl MeshBuilder {
         );
 
         MeshGeometry::new(self.name, self.vertices, self.indices)
+    }
+}
+
+#[cfg(test)]
+mod test {
+    use glam::Vec3;
+
+    use crate::{MeshGeometry, VertexData};
+
+    fn vertex(position: Vec3) -> VertexData {
+        VertexData::builder().position(position).build()
+    }
+
+    #[test]
+    fn test_autoindex() {
+        let quad = [Vec3::ZERO, Vec3::X, Vec3::Y, Vec3::new(1., 1., 0.)];
+        let indices = [0, 1, 2, 2, 1, 3];
+
+        let mut builder = MeshGeometry::builder("quad");
+        builder.vertices(&indices.map(|i| vertex(quad[i as usize])));
+        let mesh = builder.build();
+
+        let positions: Vec<Vec3> = mesh.vertices.iter().map(VertexData::position).collect();
+        assert_eq!(positions, quad);
+        assert_eq!(mesh.indices, indices);
+    }
+
+    #[test]
+    fn test_autoindex_skip() {
+        let indices = [0, 1, 2];
+
+        let mut builder = MeshGeometry::builder("indexed");
+        builder
+            .vertices(&indices.map(|_| vertex(Vec3::ZERO)))
+            .indices(&indices, false);
+        let mesh = builder.build();
+
+        assert_eq!(mesh.vertices.len(), 3);
+        assert_eq!(mesh.indices, indices);
     }
 }

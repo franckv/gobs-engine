@@ -5,7 +5,7 @@ use gobs::{
     game::{AppError, Application, GameContext, GobsContext, GobsGame},
     graphics::Shapes,
     render::Snapshot,
-    resource::load,
+    resource::{ResourceError, load},
     scene::{components::NodeValue, scene::Scene},
 };
 
@@ -38,7 +38,7 @@ impl<Context: GobsContext> GobsGame for App<Context> {
     }
 
     async fn start(&mut self, ctx: &mut Context) {
-        self.init(ctx).await;
+        self.init(ctx).await.expect("init");
     }
 
     #[tracing::instrument(target = "profile", skip_all, level = "trace")]
@@ -93,37 +93,41 @@ impl<Context: GobsContext> GobsGame for App<Context> {
 }
 
 impl<Context: GobsContext> App<Context> {
-    async fn init(&mut self, ctx: &mut Context) {
-        self.load_scene(ctx).await;
+    async fn init(&mut self, ctx: &mut Context) -> Result<(), AppError> {
+        self.load_scene(ctx).await
     }
 
-    async fn load_scene(&mut self, ctx: &mut Context) {
+    async fn load_scene(&mut self, ctx: &mut Context) -> Result<(), AppError> {
         tracing::info!(target: logger::APP, "Load scene");
 
-        ctx.load_material("materials.ron").await;
+        ctx.load_material("materials.ron").await?;
 
+        let texture_name = "Atlas Diffuse";
         let diffuse_texture = ctx
-            .new_texture("Atlas Diffuse")
+            .new_texture(texture_name)
             .diffuse_atlas(
                 examples::ATLAS,
                 examples::DIFFUSE_FORMAT,
                 examples::ATLAS_COLS,
             )
-            .build();
+            .build()?;
+
+        let texture_name = "Atlas Normal";
         let normal_texture = ctx
-            .new_texture("Atlas Normal")
+            .new_texture(texture_name)
             .normal_atlas(
                 examples::ATLAS_N,
                 examples::NORMAL_FORMAT,
                 examples::ATLAS_COLS,
             )
-            .build();
+            .build()?;
 
+        let material_name = "normal.array";
         let material = ctx
             .new_material("atlas")
-            .from_base("normal.array")
+            .from_base(material_name)
             .with_textures(&[diffuse_texture, normal_texture])
-            .build();
+            .build()?;
 
         let wall_mesh = ctx
             .new_mesh("wall")
@@ -169,7 +173,8 @@ impl<Context: GobsContext> App<Context> {
             .scene
             .graph
             .insert(self.scene.graph.root, NodeValue::None, Transform::IDENTITY)
-            .unwrap();
+            .ok_or(ResourceError::InvalidData)?;
+
         let floor_node = self
             .scene
             .graph
@@ -178,11 +183,9 @@ impl<Context: GobsContext> App<Context> {
                 NodeValue::None,
                 Transform::from_translation(-examples::TILE_SIZE * Vec3::Y),
             )
-            .unwrap();
+            .ok_or(ResourceError::InvalidData)?;
 
-        let map = load::load_string(examples::MAP, load::AssetType::DATA)
-            .await
-            .unwrap();
+        let map = load::load_string(examples::MAP, load::AssetType::DATA).await?;
 
         for c in map.chars() {
             match c {
@@ -236,6 +239,8 @@ impl<Context: GobsContext> App<Context> {
                 _ => (),
             }
         }
+
+        Ok(())
     }
 }
 

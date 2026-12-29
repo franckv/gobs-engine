@@ -4,20 +4,20 @@ use gobs_render_hal::{BindResource, BindingGroupType, Handle};
 
 use crate::{GfxContext, RenderError};
 
-pub struct ComputePassData {
+pub(crate) struct ComputePassData {
     pub pipeline: Handle,
 }
 
 impl ComputePassData {
-    pub fn new(pipeline: Handle) -> Self {
+    pub(crate) fn new(pipeline: Handle) -> Self {
         Self { pipeline }
     }
 }
 
-pub struct ComputePass;
+pub(crate) struct ComputePass;
 
 impl ComputePass {
-    pub fn render(
+    pub(crate) fn render(
         ctx: &mut GfxContext,
         pass_data: &mut ComputePassData,
         pass_metadata: &PassMetaData,

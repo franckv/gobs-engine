@@ -4,7 +4,9 @@ use gobs_render::{
     BlendMode, Material, MaterialInstance, MaterialInstanceProperties, MaterialsConfig, Texture,
     TextureDescriptor,
 };
-use gobs_resource::{ResourceHandle, ResourceLifetime, ResourceManager, resource_manager};
+use gobs_resource::{
+    ResourceError, ResourceHandle, ResourceLifetime, ResourceManager, resource_manager,
+};
 
 use crate::AssetError;
 
@@ -51,28 +53,28 @@ pub struct MaterialManager {
 
 impl MaterialManager {
     pub fn new() -> Result<Self, AssetError> {
-        MaterialsConfig::load_resources_sync("gltf_materials.ron");
+        MaterialsConfig::load_resources_sync("gltf_materials.ron")?;
 
         let resource_manager = &mut resource_manager().lock();
 
         let texture = resource_manager
             .get_by_name("gltf.texture")
-            .ok_or(AssetError::AssetNotFound)?;
+            .ok_or(ResourceError::ResourceNotFound)?;
         let transparent_texture = resource_manager
             .get_by_name("gltf.texture.transparent")
-            .ok_or(AssetError::AssetNotFound)?;
+            .ok_or(ResourceError::ResourceNotFound)?;
         let texture_normal = resource_manager
             .get_by_name("gltf.texture.normal")
-            .ok_or(AssetError::AssetNotFound)?;
+            .ok_or(ResourceError::ResourceNotFound)?;
         let transparent_texture_normal = resource_manager
             .get_by_name("gltf.texture.transparent.normal")
-            .ok_or(AssetError::AssetNotFound)?;
+            .ok_or(ResourceError::ResourceNotFound)?;
         let color = resource_manager
             .get_by_name("gltf.color")
-            .ok_or(AssetError::AssetNotFound)?;
+            .ok_or(ResourceError::ResourceNotFound)?;
         let transparent_color = resource_manager
             .get_by_name("gltf.color.transparent")
-            .ok_or(AssetError::AssetNotFound)?;
+            .ok_or(ResourceError::ResourceNotFound)?;
 
         let texture_manager = TextureManager::new(resource_manager);
 

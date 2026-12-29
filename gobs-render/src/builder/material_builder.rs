@@ -1,5 +1,5 @@
 use gobs_graphics::MaterialDataPropData;
-use gobs_resource::{ResourceHandle, ResourceLifetime, resource_manager};
+use gobs_resource::{ResourceError, ResourceHandle, ResourceLifetime, resource_manager};
 
 use crate::resources::{Material, MaterialInstance, MaterialInstanceProperties, Texture};
 
@@ -23,7 +23,11 @@ impl<'a> RenderMaterialBuilder<'a> {
     }
 
     pub fn from_base(mut self, name: &str) -> Self {
-        self.material = Some(resource_manager().lock().get_by_name(name).unwrap());
+        self.material = resource_manager().lock().get_by_name(name);
+
+        if self.material.is_none() {
+            tracing::warn!("Material not found: {}", name);
+        }
 
         self
     }
@@ -50,9 +54,11 @@ impl<'a> RenderMaterialBuilder<'a> {
         self
     }
 
-    pub fn build(self) -> ResourceHandle<MaterialInstance> {
-        let mut material_instance_properties =
-            MaterialInstanceProperties::new(self.name, self.material.unwrap());
+    pub fn build(self) -> Result<ResourceHandle<MaterialInstance>, ResourceError> {
+        let mut material_instance_properties = MaterialInstanceProperties::new(
+            self.name,
+            self.material.ok_or(ResourceError::InvalidData)?,
+        );
 
         if !self.textures.is_empty() {
             material_instance_properties = material_instance_properties.textures(&self.textures);
@@ -64,8 +70,8 @@ impl<'a> RenderMaterialBuilder<'a> {
             }
         }
 
-        resource_manager()
+        Ok(resource_manager()
             .lock()
-            .add(material_instance_properties, self.lifetime, false)
+            .add(material_instance_properties, self.lifetime, false))
     }
 }

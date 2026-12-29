@@ -1,10 +1,10 @@
 use uuid::Uuid;
 
-use gobs_core::memory::recycler::{Allocable, AllocableInfo, BlockRecycler};
+use gobs_core::memory::recycler::{Allocable, AllocableInfo, AllocationError, BlockRecycler};
 
 use crate::{BufferType, Handle, RenderHAL};
 
-pub const STAGING_BUFFER_SIZE: usize = 1_048_576;
+pub(crate) const STAGING_BUFFER_SIZE: usize = 1_048_576;
 
 pub struct Buffer {
     pub id: Uuid,
@@ -61,10 +61,10 @@ impl BufferPool {
         name: &str,
         size: usize,
         family: BufferType,
-    ) -> &mut Buffer {
+    ) -> Result<&mut Buffer, AllocationError> {
         let size = size.max(STAGING_BUFFER_SIZE);
 
-        self.buffer_pool.allocate(hal, name, size, family).unwrap()
+        self.buffer_pool.allocate(hal, name, size, family)
     }
 
     pub fn recycle(&mut self, id: &Uuid) {

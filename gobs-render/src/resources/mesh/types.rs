@@ -58,7 +58,7 @@ impl MeshDescriptor {
     }
 }
 
-pub struct MeshSourceData {
+pub(crate) struct MeshSourceData {
     pub(crate) vertices: Vec<u8>,
     pub(crate) indices: Vec<u32>,
     pub(crate) vertex_attributes: VertexAttribute,
@@ -66,13 +66,13 @@ pub struct MeshSourceData {
 }
 
 #[derive(Clone, Copy, Debug)]
-pub enum MeshPrimitiveType {
+pub(crate) enum MeshPrimitiveType {
     Triangle,
 }
 
-#[allow(dead_code)]
+#[expect(dead_code)]
 #[derive(Clone, Debug)]
-pub struct MeshProperties {
+pub(crate) struct MeshProperties {
     pub ty: MeshPrimitiveType,
     pub index_len: usize,
     pub vertex_attributes: VertexAttribute,
@@ -80,7 +80,7 @@ pub struct MeshProperties {
 }
 
 #[derive(Clone, Debug)]
-pub struct MeshBackendData {
+pub(crate) struct MeshBackendData {
     pub vertex_view: Handle,
     pub index_view: Handle,
 }

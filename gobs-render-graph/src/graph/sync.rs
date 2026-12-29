@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use gobs_render_hal::{BarrierAccess, BarrierStage, BarrierSyncScope, ImageLayout};
 
-pub struct SyncStatus {
+pub(crate) struct SyncStatus {
     last_write: BarrierSyncScope,
     last_layout: ImageLayout,
     flushed: bool,
@@ -10,7 +10,7 @@ pub struct SyncStatus {
 }
 
 impl SyncStatus {
-    pub fn new(scope: BarrierSyncScope, layout: ImageLayout) -> Self {
+    pub(crate) fn new(scope: BarrierSyncScope, layout: ImageLayout) -> Self {
         let mut status = Self {
             last_write: scope.writes_only(),
             last_layout: layout,
@@ -23,15 +23,15 @@ impl SyncStatus {
         status
     }
 
-    pub fn last_write(&self) -> BarrierSyncScope {
+    pub(crate) fn last_write(&self) -> BarrierSyncScope {
         self.last_write
     }
 
-    pub fn last_layout(&self) -> ImageLayout {
+    pub(crate) fn last_layout(&self) -> ImageLayout {
         self.last_layout
     }
 
-    pub fn update(&mut self, scope: BarrierSyncScope, layout: ImageLayout) {
+    pub(crate) fn update(&mut self, scope: BarrierSyncScope, layout: ImageLayout) {
         self.last_layout = layout;
 
         if scope.access.is_write() {
@@ -51,7 +51,7 @@ impl SyncStatus {
         }
     }
 
-    pub fn is_invalidated(&self, scope: BarrierSyncScope) -> bool {
+    pub(crate) fn is_invalidated(&self, scope: BarrierSyncScope) -> bool {
         let access = scope.access.reads();
 
         if access.is_empty() {
@@ -74,7 +74,7 @@ impl SyncStatus {
         result
     }
 
-    pub fn is_flushed(&self) -> bool {
+    pub(crate) fn is_flushed(&self) -> bool {
         self.flushed
     }
 }

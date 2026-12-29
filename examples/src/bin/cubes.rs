@@ -50,7 +50,7 @@ impl<Context: GobsContext> GobsGame for App<Context> {
     }
 
     async fn start(&mut self, ctx: &mut Context) {
-        self.init(ctx).await;
+        self.init(ctx).await.expect("init");
     }
 
     fn update(&mut self, ctx: &mut Context, delta: f32) {
@@ -68,7 +68,7 @@ impl<Context: GobsContext> GobsGame for App<Context> {
             }
 
             if self.elapsed >= (1 + self.n_cubes) as f32 * self.cube_interval && self.n_cubes < 6 {
-                self.spawn_cube(ctx);
+                self.spawn_cube(ctx).expect("Spawn cube");
             }
 
             let angular_speed = 10.;
@@ -122,22 +122,23 @@ impl<Context: GobsContext> GobsGame for App<Context> {
 }
 
 impl<Context: GobsContext> App<Context> {
-    fn new_cube(&mut self, ctx: &mut Context, name: &str) -> Arc<Model> {
+    fn new_cube(&mut self, ctx: &mut Context, name: &str) -> Result<Arc<Model>, AppError> {
         let diffuse_texture = ctx
             .new_texture(&format!("[Diffuse] {}, {}", name, self.n_cubes))
             .diffuse(examples::ATLAS[self.n_cubes], examples::DIFFUSE_FORMAT)
-            .build();
+            .build()?;
 
         let normal_texture = ctx
             .new_texture(&format!("[Normal] {}, {}", name, self.n_cubes))
             .normal(examples::ATLAS_N[self.n_cubes], examples::NORMAL_FORMAT)
-            .build();
+            .build()?;
 
+        let material_name = "normal.array";
         let material = ctx
             .new_material(name)
-            .from_base("normal.array")
+            .from_base(material_name)
             .with_textures(&[diffuse_texture, normal_texture])
-            .build();
+            .build()?;
 
         let mesh = if let Some(mesh) = self.cube {
             mesh
@@ -153,16 +154,17 @@ impl<Context: GobsContext> App<Context> {
             mesh
         };
 
-        ctx.new_model("cube")
+        Ok(ctx
+            .new_model("cube")
             .with_mesh(mesh)
             .with_material(material)
-            .build()
+            .build())
     }
 
-    fn spawn_cube(&mut self, ctx: &mut Context) {
+    fn spawn_cube(&mut self, ctx: &mut Context) -> Result<(), AppError> {
         let name = format!("Texture {}", self.n_cubes);
 
-        let cube = self.new_cube(ctx, &name);
+        let cube = self.new_cube(ctx, &name)?;
 
         let x = -2. + (self.n_cubes % 3) as f32 * 1.5;
         let y = -2. + (self.n_cubes / 3) as f32 * 2.;
@@ -178,6 +180,8 @@ impl<Context: GobsContext> App<Context> {
             .insert(self.scene.graph.root, NodeValue::Model(cube), transform);
 
         self.n_cubes += 1;
+
+        Ok(())
     }
 
     fn despawn_cube(&mut self, ctx: &mut Context, id: NodeId) {
@@ -194,10 +198,10 @@ impl<Context: GobsContext> App<Context> {
         }
     }
 
-    async fn init(&mut self, ctx: &mut Context) {
-        ctx.load_material("materials.ron").await;
+    async fn init(&mut self, ctx: &mut Context) -> Result<(), AppError> {
+        ctx.load_material("materials.ron").await?;
 
-        let cube = self.new_cube(ctx, "start cube");
+        let cube = self.new_cube(ctx, "start cube")?;
 
         let transform = Transform::new(
             [-0.5, -1., -2.].into(),
@@ -209,6 +213,8 @@ impl<Context: GobsContext> App<Context> {
             self.scene
                 .graph
                 .insert(self.scene.graph.root, NodeValue::Model(cube), transform);
+
+        Ok(())
     }
 }
 

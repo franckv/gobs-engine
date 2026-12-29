@@ -6,22 +6,22 @@ use gobs_render_hal::{Barrier, BarrierAccess, BarrierStage, BarrierSyncScope, Im
 
 use crate::{GfxContext, RenderError};
 
-pub struct PresentPassData {
+pub(crate) struct PresentPassData {
     render_target: String,
 }
 
 impl PresentPassData {
-    pub fn new(render_target: &str) -> Self {
+    pub(crate) fn new(render_target: &str) -> Self {
         Self {
             render_target: render_target.to_string(),
         }
     }
 }
 
-pub struct PresentPass;
+pub(crate) struct PresentPass;
 
 impl PresentPass {
-    pub fn render(
+    pub(crate) fn render(
         ctx: &mut GfxContext,
         pass_data: &PresentPassData,
         frame: &mut FrameData,

@@ -20,11 +20,11 @@ impl PipelineLoader {
         &self,
         hal: &mut dyn RenderHAL,
         properties: &ComputePipelineProperties,
-    ) -> PipelineData {
+    ) -> Result<PipelineData, ResourceError> {
         let mut pipeline = hal.create_compute_pipeline(&properties.name);
 
         if let Some(shader) = &properties.compute_shader {
-            let shader = load::get_asset_dir(shader, load::AssetType::SHADER).unwrap();
+            let shader = load::get_asset_dir(shader, load::AssetType::SHADER)?;
             pipeline = pipeline.shader(&shader, &properties.compute_entry);
         }
 
@@ -34,14 +34,14 @@ impl PipelineLoader {
 
         let pipeline = pipeline.build(hal);
 
-        PipelineData { pipeline }
+        Ok(PipelineData { pipeline })
     }
 
     pub fn load_graphics(
         &self,
         hal: &mut dyn RenderHAL,
         properties: &GraphicsPipelineProperties,
-    ) -> PipelineData {
+    ) -> Result<PipelineData, ResourceError> {
         tracing::debug!(target: logger::RESOURCES, "Loading pipeline: {:?}", properties);
 
         #[cfg(debug_assertions)]
@@ -64,14 +64,14 @@ impl PipelineLoader {
         if let Some(shader) = &properties.vertex_shader
             && let Some(entry) = &properties.vertex_entry
         {
-            let shader = load::get_asset_dir(shader, load::AssetType::SHADER).unwrap();
+            let shader = load::get_asset_dir(shader, load::AssetType::SHADER)?;
             pipeline = pipeline.vertex_shader(&shader, entry);
         }
 
         if let Some(shader) = &properties.fragment_shader
             && let Some(entry) = &properties.fragment_entry
         {
-            let shader = load::get_asset_dir(shader, load::AssetType::SHADER).unwrap();
+            let shader = load::get_asset_dir(shader, load::AssetType::SHADER)?;
             pipeline = pipeline.fragment_shader(&shader, entry);
         }
 
@@ -90,7 +90,7 @@ impl PipelineLoader {
 
         tracing::debug!(target: logger::RESOURCES, "Loaded pipeline: {:?}", pipeline);
 
-        PipelineData { pipeline }
+        Ok(PipelineData { pipeline })
     }
 
     #[cfg(debug_assertions)]
@@ -137,8 +137,8 @@ impl ResourceLoader<Pipeline, GfxContext> for PipelineLoader {
         tracing::debug!(target: logger::RESOURCES, "Load pipeline resource {}", properties.name());
 
         let data = match &properties {
-            PipelineProperties::Compute(properties) => self.load_compute(hal, properties),
-            PipelineProperties::Graphics(properties) => self.load_graphics(hal, properties),
+            PipelineProperties::Compute(properties) => self.load_compute(hal, properties)?,
+            PipelineProperties::Graphics(properties) => self.load_graphics(hal, properties)?,
         };
 
         Ok(data)

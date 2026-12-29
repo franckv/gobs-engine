@@ -40,7 +40,7 @@ impl<F: ResourceFamily, A> AllocableBlock<F, A> {
     {
         Self {
             allocable: A::allocate(backend, name, size, family),
-            block_allocator: BuddyAllocator::new(size, 5).unwrap(),
+            block_allocator: BuddyAllocator::new(size, 5).expect("Allocate buddy allocator"),
             family: std::marker::PhantomData,
         }
     }
@@ -83,18 +83,14 @@ impl<F: ResourceFamily, A: AllocableInfo<F>> BlockRecycler<F, A> {
     where
         A: Allocable<B, F>,
     {
-        while self.pool.contains(&family) {
-            let resource = self.pool.pop(&family);
-
-            if let Some(resource) = resource
-                && resource.max_size() >= size
-            {
+        while let Some(resource) = self.pool.pop(&family) {
+            if resource.max_size() >= size {
                 tracing::debug!(
                     target: logger::MEMORY,
                     "Reuse resource {:?}, {} ({})",
                     family,
                     size,
-                    self.pool.get(&family).unwrap().len()
+                    self.pool.get(&family).map_or(0, Vec::len)
                 );
 
                 let id = resource.allocable.resource_id();

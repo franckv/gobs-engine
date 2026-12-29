@@ -18,7 +18,7 @@ use crate::{
 
 const SCENE_DATA_SIZE: usize = 256;
 
-pub struct MaterialPassData {
+pub(crate) struct MaterialPassData {
     pub(crate) pipeline: Option<Handle>,
     pub(crate) render_flags: RenderFlags,
     pub(crate) uniform_buffer: Vec<UniformBuffer>,
@@ -26,7 +26,7 @@ pub struct MaterialPassData {
 }
 
 impl MaterialPassData {
-    pub fn new(
+    pub(crate) fn new(
         ctx: &mut GfxContext,
         pass_name: &str,
         pipeline: Option<Handle>,
@@ -57,12 +57,17 @@ impl MaterialPassData {
         }
     }
 
-    pub fn update_uniform(&self, ctx: &mut GfxContext, frame_id: usize, uniform_data: &[u8]) {
+    pub(crate) fn update_uniform(
+        &self,
+        ctx: &mut GfxContext,
+        frame_id: usize,
+        uniform_data: &[u8],
+    ) {
         self.uniform_buffer[frame_id].update(ctx, uniform_data);
     }
 }
 
-pub struct MaterialPass;
+pub(crate) struct MaterialPass;
 
 impl MaterialPass {
     #[tracing::instrument(target = "profile", skip_all, level = "trace")]
@@ -100,7 +105,9 @@ impl MaterialPass {
             None => (None, false, None),
         };
 
-        let extent = color_extent.unwrap_or_else(|| depth_extent.unwrap());
+        let extent = color_extent
+            .or(depth_extent)
+            .expect("Material pass with no attachment");
 
         cmd.begin_rendering(
             hal,
@@ -144,7 +151,7 @@ impl MaterialPass {
 
 impl MaterialPass {
     #[tracing::instrument(target = "profile", skip_all, level = "trace")]
-    pub fn render(
+    pub(crate) fn render(
         ctx: &mut GfxContext,
         pass_data: &mut MaterialPassData,
         pass_metadata: &PassMetaData,

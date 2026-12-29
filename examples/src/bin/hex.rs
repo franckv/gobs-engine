@@ -59,7 +59,7 @@ impl<Context: GobsContext> GobsGame for App<Context> {
     }
 
     async fn start(&mut self, ctx: &mut Context) {
-        self.init(ctx).await;
+        self.init(ctx).await.expect("init");
     }
 
     fn close(&mut self, _ctx: &mut Context) {
@@ -68,10 +68,14 @@ impl<Context: GobsContext> GobsGame for App<Context> {
 }
 
 impl<Context: GobsContext> App<Context> {
-    async fn init(&mut self, ctx: &mut Context) {
-        ctx.load_material("materials.ron").await;
+    async fn init(&mut self, ctx: &mut Context) -> Result<(), AppError> {
+        ctx.load_material("materials.ron").await?;
 
-        let material = ctx.new_material("color").from_base("color").build();
+        let material_name = "color";
+        let material = ctx
+            .new_material(material_name)
+            .from_base(material_name)
+            .build()?;
 
         let mesh = ctx
             .new_mesh("hex")
@@ -98,6 +102,8 @@ impl<Context: GobsContext> App<Context> {
         self.scene
             .graph
             .insert(self.scene.graph.root, NodeValue::Model(model), transform);
+
+        Ok(())
     }
 }
 

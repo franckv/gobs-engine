@@ -9,7 +9,7 @@ use gobs_resource::ResourceError;
 use crate::{Model, RenderBatch, Renderable, data::RenderFlags};
 
 #[derive(Clone)]
-pub struct SnapshotItem {
+pub(crate) struct SnapshotItem {
     model: Arc<Model>,
     transform: Transform,
     bounding_box: Option<BoundingBox>,

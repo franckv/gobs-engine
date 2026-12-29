@@ -7,35 +7,38 @@ use gobs_render::{
     Material, MaterialInstance, MaterialInstanceProperties, MaterialsConfig, Texture,
     TextureDescriptor,
 };
-use gobs_resource::{ResourceHandle, ResourceLifetime, resource_manager};
+use gobs_resource::{ResourceError, ResourceHandle, ResourceLifetime, resource_manager};
 
-pub struct TextureManager {
+pub(crate) struct TextureManager {
     material: ResourceHandle<Material>,
     font_texture: HashMap<TextureId, ResourceHandle<MaterialInstance>>,
 }
 
 impl TextureManager {
-    pub fn new() -> Self {
-        MaterialsConfig::load_resources_sync("ui_materials.ron");
+    pub(crate) fn new() -> Result<Self, ResourceError> {
+        MaterialsConfig::load_resources_sync("ui_materials.ron")?;
 
-        let material = resource_manager().lock().get_by_name("ui").unwrap();
+        let material = resource_manager()
+            .lock()
+            .get_by_name("ui")
+            .ok_or(ResourceError::ResourceNotFound)?;
 
-        Self {
+        Ok(Self {
             material,
             font_texture: HashMap::new(),
-        }
+        })
     }
 
-    pub fn has_font_id(&self, id: &TextureId) -> bool {
+    pub(crate) fn has_font_id(&self, id: &TextureId) -> bool {
         self.font_texture.contains_key(id)
     }
 
-    pub fn font_by_id(&self, id: &TextureId) -> Option<ResourceHandle<MaterialInstance>> {
+    pub(crate) fn font_by_id(&self, id: &TextureId) -> Option<ResourceHandle<MaterialInstance>> {
         self.font_texture.get(id).cloned()
     }
 
     #[tracing::instrument(target = "profile", skip_all, level = "trace")]
-    pub fn update(&mut self, mut textures_delta: TexturesDelta) {
+    pub(crate) fn update(&mut self, mut textures_delta: TexturesDelta) {
         for (id, imgs) in textures_delta.set.drain() {
             for img in imgs {
                 tracing::debug!(target: logger::UI, "Updating font {:?}", id);

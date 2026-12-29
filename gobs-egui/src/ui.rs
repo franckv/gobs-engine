@@ -27,23 +27,23 @@ pub struct UIRenderer {
 }
 
 impl UIRenderer {
-    pub fn new(extent: ImageExtent2D) -> Self {
+    pub fn new(extent: ImageExtent2D) -> Result<Self, ResourceError> {
         let (width, height): (f32, f32) = extent.into();
 
-        let textures = TextureManager::new();
+        let textures = TextureManager::new()?;
 
-        UIRenderer {
+        Ok(UIRenderer {
             width,
             height,
             textures,
             model: None,
-        }
+        })
     }
 
     #[tracing::instrument(target = "profile", skip_all, level = "trace")]
-    pub fn update(&mut self, frame: UIFrame) {
+    pub fn update(&mut self, frame: UIFrame) -> Result<(), ResourceError> {
         self.textures.update(frame.textures_delta);
-        self.load_model(&frame.primitives);
+        self.load_model(&frame.primitives)
     }
 
     #[tracing::instrument(target = "profile", skip_all, level = "trace")]
@@ -58,7 +58,7 @@ impl UIRenderer {
     }
 
     #[tracing::instrument(target = "profile", skip_all, level = "trace")]
-    fn load_model(&mut self, primitives: &[ClippedPrimitive]) {
+    fn load_model(&mut self, primitives: &[ClippedPrimitive]) -> Result<(), ResourceError> {
         tracing::debug!(target: logger::UI, "Loading model");
 
         self.drop_model();
@@ -66,7 +66,7 @@ impl UIRenderer {
         tracing::debug!(target: logger::UI, "Load {} primitives", primitives.len());
 
         if primitives.is_empty() {
-            return;
+            return Ok(());
         }
 
         let mut layer = 1;
@@ -112,7 +112,11 @@ impl UIRenderer {
 
                 let vertices = bytemuck::cast_slice(&vertices).to_vec();
 
-                let material = self.textures.font_by_id(&m.texture_id).unwrap();
+                let material = self
+                    .textures
+                    .font_by_id(&m.texture_id)
+                    .ok_or(ResourceError::InvalidData)?;
+
                 let mesh = RenderMeshBuilder::new("ui")
                     .with_bytes(vertices, m.indices.clone())
                     .for_material(material)
@@ -136,6 +140,8 @@ impl UIRenderer {
         }
 
         self.model = Some(model.build());
+
+        Ok(())
     }
 
     pub fn resize(&mut self, width: u32, height: u32) {

@@ -23,7 +23,7 @@ pub struct PipelineData {
     pub pipeline: Handle,
 }
 
-#[allow(clippy::large_enum_variant)]
+#[expect(clippy::large_enum_variant)]
 #[derive(Clone)]
 pub enum PipelineProperties {
     Compute(ComputePipelineProperties),

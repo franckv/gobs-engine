@@ -14,7 +14,6 @@ pub type BindingId = Uuid;
 #[derive(Clone, Copy, Debug)]
 pub enum BindingLifetime {
     PerFrame,
-    #[allow(unused)]
     Static,
 }
 
@@ -82,11 +81,7 @@ impl BindResource {
     }
 
     pub fn binding(mut self, resource: Handle, index: usize) -> Self {
-        if self.binding_sets.is_empty() {
-            self.binding_sets.push(BindSet::new());
-        }
-
-        let bindset = self.binding_sets.pop().unwrap();
+        let bindset = self.binding_sets.pop().unwrap_or_else(BindSet::new);
         self.binding_sets.push(bindset.binding(resource, index));
 
         self
@@ -181,7 +176,7 @@ impl Debug for BindingGroupType {
 
 impl BindingGroupType {
     // TODO: should be in vulkan backend
-    #[allow(clippy::match_like_matches_macro)]
+    #[expect(clippy::match_like_matches_macro)]
     pub fn is_push(&self) -> bool {
         match self {
             BindingGroupType::SceneData => true,

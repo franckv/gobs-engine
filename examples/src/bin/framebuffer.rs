@@ -56,7 +56,7 @@ impl<Context: GobsContext> GobsGame for App<Context> {
     }
 
     async fn start(&mut self, ctx: &mut Context) {
-        self.init(ctx).await;
+        self.init(ctx).await.expect("init");
     }
 
     fn close(&mut self, _ctx: &mut Context) {
@@ -65,24 +65,25 @@ impl<Context: GobsContext> GobsGame for App<Context> {
 }
 
 impl<Context: GobsContext> App<Context> {
-    async fn init(&mut self, ctx: &mut Context) {
+    async fn init(&mut self, ctx: &mut Context) -> Result<(), AppError> {
         let extent = ctx.extent();
         let (width, height) = (extent.width, extent.height);
 
         let framebuffer = Self::generate_framebuffer(width, height);
 
-        ctx.load_material("materials.ron").await;
+        ctx.load_material("materials.ron").await?;
 
+        let texture_name = "Framebuffer";
         let diffuse_texture = ctx
-            .new_texture("Framebuffer")
+            .new_texture(texture_name)
             .diffuse_colors(examples::DIFFUSE_FORMAT, &framebuffer, extent)
-            .build();
+            .build()?;
 
         let material = ctx
             .new_material("Framebuffer")
             .from_base("texture")
             .with_textures(&[diffuse_texture])
-            .build();
+            .build()?;
 
         let mesh = ctx
             .new_mesh("rect")
@@ -105,6 +106,8 @@ impl<Context: GobsContext> App<Context> {
         self.scene
             .graph
             .insert(self.scene.graph.root, NodeValue::Model(rect), transform);
+
+        Ok(())
     }
 
     fn generate_framebuffer(width: u32, height: u32) -> Vec<Color> {

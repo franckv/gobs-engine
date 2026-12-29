@@ -25,7 +25,7 @@ use crate::{
     store::ResourceStores,
 };
 
-pub type ResourceId = Key;
+pub(crate) type ResourceId = Key;
 
 #[derive(Default)]
 pub struct ResourceRegistry {
@@ -54,7 +54,7 @@ impl ResourceRegistry {
             Resource::<R>::new(ResourceHandle::new(key), properties, lifetime)
         });
 
-        let resource: &Resource<R> = self.registry.get(key).unwrap();
+        let resource: &Resource<R> = self.registry.get(key).expect("Insert and get");
         tracing::debug!(target: logger::RESOURCES, "New resource: {} ({}): {:?}", &resource.properties.name(), std::any::type_name::<R>(), resource.handle.id);
 
         if tag {
@@ -82,31 +82,6 @@ impl ResourceRegistry {
                 "Scheduling for removal: resource not found"
             );
         }
-    }
-
-    /// Clone a resource and schedule old resource for deletion
-    /// Avoid mutating a resource that is still being used
-    pub fn replace<R: ResourceType + 'static>(
-        &mut self,
-        handle: &ResourceHandle<R>,
-    ) -> Result<ResourceHandle<R>, ResourceError> {
-        tracing::trace!(target: logger::RESOURCES, "Resource cloned: {:?}", handle);
-
-        let old_resource = self.get_mut::<R>(handle)?;
-
-        let properties = old_resource.properties.clone();
-        let lifetime = old_resource.lifetime;
-        old_resource.life = 0;
-        old_resource.lifetime = ResourceLifetime::Transient;
-
-        let key = self.registry.insert_with_key(|key| {
-            Resource::<R>::new(ResourceHandle::new(key), properties, lifetime)
-        });
-
-        let resource: &Resource<R> = self.registry.get(key).unwrap();
-        tracing::debug!(target: logger::RESOURCES, "New resource: {} ({}): {:?}", &resource.properties.name(), std::any::type_name::<R>(), resource.handle.id);
-
-        Ok(resource.handle)
     }
 
     pub fn get_by_name<R: ResourceType + 'static>(&self, name: &str) -> Option<ResourceHandle<R>> {
@@ -247,13 +222,6 @@ impl ResourceManager {
         self.registry.schedule_removal(handle);
     }
 
-    pub fn replace<R: ResourceType + 'static>(
-        &mut self,
-        handle: &ResourceHandle<R>,
-    ) -> Result<ResourceHandle<R>, ResourceError> {
-        self.registry.replace(handle)
-    }
-
     pub fn get_by_name<R: ResourceType + 'static>(&self, name: &str) -> Option<ResourceHandle<R>> {
         self.registry.get_by_name(name)
     }
@@ -297,7 +265,7 @@ impl ResourceManager {
         let loader = self
             .loader
             .get_mut::<Box<dyn ResourceLoader<R, B>>>()
-            .unwrap();
+            .expect("Get resource loader");
         for handle in to_delete {
             if let Some(resource) = self.registry.remove(&handle)
                 && let ResourceState::Loaded(data) = resource.data
@@ -414,9 +382,9 @@ mod tests {
     };
 
     #[derive(Clone, Copy, Debug, PartialEq)]
-    pub struct Dummy;
+    struct Dummy;
 
-    pub struct Backend;
+    struct Backend;
 
     impl ResourceType for Dummy {
         type ResourceData = DummyData;
@@ -424,7 +392,7 @@ mod tests {
     }
 
     #[derive(Clone, Debug)]
-    pub struct DummyProperties {
+    struct DummyProperties {
         pub name: String,
     }
 
@@ -435,9 +403,9 @@ mod tests {
     }
 
     #[derive(Clone)]
-    pub struct DummyData {}
+    struct DummyData {}
 
-    pub struct DummyLoader {}
+    struct DummyLoader {}
 
     impl ResourceLoader<Dummy, Backend> for DummyLoader {
         fn load(

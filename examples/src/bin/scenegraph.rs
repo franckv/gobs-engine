@@ -5,6 +5,7 @@ use gobs::{
     game::{AppError, Application, GameContext, GobsContext, GobsGame},
     graphics::Shapes,
     render::Snapshot,
+    resource::ResourceError,
     scene::{
         components::{NodeId, NodeValue},
         graph::scenegraph::SceneGraph,
@@ -102,7 +103,7 @@ impl<Context: GobsContext> GobsGame for App<Context> {
     }
 
     async fn start(&mut self, ctx: &mut Context) {
-        self.init(ctx).await;
+        self.init(ctx).await.expect("init");
     }
 
     fn close(&mut self, _ctx: &mut Context) {
@@ -111,23 +112,27 @@ impl<Context: GobsContext> GobsGame for App<Context> {
 }
 
 impl<Context: GobsContext> App<Context> {
-    async fn init(&mut self, ctx: &mut Context) {
-        ctx.load_material("materials.ron").await;
+    async fn init(&mut self, ctx: &mut Context) -> Result<(), AppError> {
+        ctx.load_material("materials.ron").await?;
 
+        let texture_name = "Wall Diffuse";
         let diffuse_texture = ctx
-            .new_texture("Wall Diffuse")
+            .new_texture(texture_name)
             .diffuse(examples::WALL_TEXTURE, examples::DIFFUSE_FORMAT)
-            .build();
-        let normal_texture = ctx
-            .new_texture("Wall Normal")
-            .normal(examples::WALL_TEXTURE_N, examples::NORMAL_FORMAT)
-            .build();
+            .build()?;
 
+        let texture_name = "Wall Normal";
+        let normal_texture = ctx
+            .new_texture(texture_name)
+            .normal(examples::WALL_TEXTURE_N, examples::NORMAL_FORMAT)
+            .build()?;
+
+        let material_name = "normal";
         let material = ctx
-            .new_material("normal")
-            .from_base("normal")
+            .new_material(material_name)
+            .from_base(material_name)
             .with_textures(&[diffuse_texture, normal_texture])
-            .build();
+            .build()?;
 
         let mesh = ctx
             .new_mesh("cube")
@@ -165,7 +170,7 @@ impl<Context: GobsContext> App<Context> {
 
         let node0 = graph
             .insert(graph.root, node_value.clone(), root_transform)
-            .unwrap();
+            .ok_or(ResourceError::InvalidData)?;
         self.nodes.push(node0);
 
         let mut subgraph1 = SceneGraph::new();
@@ -186,7 +191,7 @@ impl<Context: GobsContext> App<Context> {
                 node_value.clone(),
                 Transform::from_translation([-dx, -dy, 0.].into()),
             )
-            .unwrap();
+            .ok_or(ResourceError::InvalidData)?;
 
         let _node4 = subgraph1
             .insert(
@@ -194,7 +199,7 @@ impl<Context: GobsContext> App<Context> {
                 node_value.clone(),
                 Transform::from_translation([dx, -dy, 0.].into()),
             )
-            .unwrap();
+            .ok_or(ResourceError::InvalidData)?;
 
         let _node5 = subgraph2
             .insert(
@@ -202,7 +207,7 @@ impl<Context: GobsContext> App<Context> {
                 node_value.clone(),
                 Transform::from_translation([-dx, -dy, 0.].into()),
             )
-            .unwrap();
+            .ok_or(ResourceError::InvalidData)?;
 
         let node6 = subgraph2
             .insert(
@@ -210,7 +215,7 @@ impl<Context: GobsContext> App<Context> {
                 node_value.clone(),
                 Transform::from_translation([dx, -dy, 0.].into()),
             )
-            .unwrap();
+            .ok_or(ResourceError::InvalidData)?;
 
         let node7 = subgraph1
             .insert(
@@ -218,7 +223,7 @@ impl<Context: GobsContext> App<Context> {
                 node_value.clone(),
                 Transform::from_translation([-dx, -dy, 0.].into()),
             )
-            .unwrap();
+            .ok_or(ResourceError::InvalidData)?;
 
         let _node8 = subgraph1
             .insert(
@@ -226,7 +231,7 @@ impl<Context: GobsContext> App<Context> {
                 node_value.clone(),
                 Transform::from_translation([0., -dy, 0.].into()),
             )
-            .unwrap();
+            .ok_or(ResourceError::InvalidData)?;
 
         let _node9 = subgraph1
             .insert(
@@ -234,7 +239,7 @@ impl<Context: GobsContext> App<Context> {
                 node_value.clone(),
                 Transform::from_translation([dx, -dy, 0.].into()),
             )
-            .unwrap();
+            .ok_or(ResourceError::InvalidData)?;
 
         let _node10 = subgraph2
             .insert(
@@ -242,7 +247,7 @@ impl<Context: GobsContext> App<Context> {
                 node_value.clone(),
                 Transform::from_translation([0., -dy, 0.].into()),
             )
-            .unwrap();
+            .ok_or(ResourceError::InvalidData)?;
 
         let _node11 = subgraph1
             .insert(
@@ -250,18 +255,20 @@ impl<Context: GobsContext> App<Context> {
                 node_value.clone(),
                 Transform::from_translation([0., -dy, 0.].into()),
             )
-            .unwrap();
+            .ok_or(ResourceError::InvalidData)?;
 
         self.nodes.push(
             graph
                 .insert_subgraph(node0, subgraph1.root, &subgraph1)
-                .unwrap(),
+                .ok_or(ResourceError::InvalidData)?,
         );
         self.nodes.push(
             graph
                 .insert_subgraph(node0, subgraph2.root, &subgraph2)
-                .unwrap(),
+                .ok_or(ResourceError::InvalidData)?,
         );
+
+        Ok(())
     }
 }
 

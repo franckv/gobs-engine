@@ -46,9 +46,16 @@ impl<Context: GobsContext> GobsGame for App<Context> {
     }
 
     async fn start(&mut self, ctx: &mut Context) {
-        ctx.load_material("materials.ron").await;
+        ctx.load_material("materials.ron")
+            .await
+            .expect("Load materials.ron");
 
-        let material = ctx.new_material("color").from_base("color").build();
+        let material_name = "color";
+        let material = ctx
+            .new_material(material_name)
+            .from_base(material_name)
+            .build()
+            .unwrap_or_else(|_| panic!("Loading material {}", material_name));
 
         let mesh = ctx
             .new_mesh("triangle")

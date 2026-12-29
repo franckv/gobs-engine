@@ -1,5 +1,5 @@
 use gobs_core::{Color, ImageExtent2D, ImageFormat};
-use gobs_resource::{ResourceHandle, ResourceLifetime, resource_manager};
+use gobs_resource::{ResourceError, ResourceHandle, ResourceLifetime, resource_manager};
 
 use crate::resources::{Texture, TextureDescriptor, TextureType};
 
@@ -75,12 +75,12 @@ impl<'a> RenderTextureBuilder<'a> {
         self
     }
 
-    pub fn build(self) -> ResourceHandle<Texture> {
-        resource_manager().lock().stores_mut().add(
-            self.properties.unwrap(),
+    pub fn build(self) -> Result<ResourceHandle<Texture>, ResourceError> {
+        Ok(resource_manager().lock().stores_mut().add(
+            self.properties.ok_or(ResourceError::InvalidData)?,
             self.name,
             ResourceLifetime::Static,
             false,
-        )
+        ))
     }
 }

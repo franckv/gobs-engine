@@ -8,7 +8,7 @@ use crate::resources::{
     MeshSourceData, upload::ResourceUploader,
 };
 
-pub struct MeshLoader {
+pub(crate) struct MeshLoader {
     uploader: ResourceUploader,
 }
 
@@ -48,7 +48,7 @@ impl ResourceLoader for MeshLoader {
         let indices_size = std::mem::size_of_val(source.indices.as_slice());
         let staging_size = indices_size + vertices_size;
 
-        let staging = self.uploader.begin(backend, staging_size);
+        let staging = self.uploader.begin(backend, staging_size)?;
 
         let vertex_view = backend.create_buffer("vertex", vertices_size, BufferType::Vertex);
         let index_view = backend.create_buffer("index", indices_size, BufferType::Index);
@@ -103,7 +103,7 @@ impl ResourceLoader for MeshLoader {
 }
 
 impl MeshLoader {
-    pub fn new(ctx: &mut GfxContext) -> Self {
+    pub(crate) fn new(ctx: &mut GfxContext) -> Self {
         Self {
             uploader: ResourceUploader::new(ctx),
         }

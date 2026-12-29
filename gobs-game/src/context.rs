@@ -1,13 +1,13 @@
 use std::{fmt::Debug, sync::Arc};
 
-use gobs_assets::gltf_load;
+use gobs_assets::{AssetError, gltf_load};
 use gobs_core::{ImageExtent2D, logger};
 use gobs_egui::UIContext;
 use gobs_render::{
     MaterialInstance, MaterialsConfig, Mesh, RenderMaterialBuilder, RenderMeshBuilder,
     RenderModelBuilder, RenderTextureBuilder, Texture,
 };
-use gobs_resource::{ResourceHandle, load, resource_manager};
+use gobs_resource::{ResourceError, ResourceHandle, load, resource_manager};
 use gobs_scene::{SceneBuilder, graph::scenegraph::SceneGraph};
 
 #[derive(Clone, Debug)]
@@ -15,7 +15,7 @@ pub struct AppInfo {
     pub name: String,
 }
 
-#[allow(async_fn_in_trait)]
+#[expect(async_fn_in_trait)]
 pub trait GobsContext {
     fn new(name: &str, ui: UIContext) -> Self;
 
@@ -40,8 +40,8 @@ pub trait GobsContext {
     fn free_mesh(&mut self, mesh: ResourceHandle<Mesh>);
     fn free_texture(&mut self, mesh: ResourceHandle<Texture>);
 
-    async fn load_material(&mut self, filename: &str);
-    fn load_gltf(&mut self, filename: &str) -> SceneGraph;
+    async fn load_material(&mut self, filename: &str) -> Result<(), ResourceError>;
+    fn load_gltf(&mut self, filename: &str) -> Result<SceneGraph, AssetError>;
 }
 
 pub struct GameContext {
@@ -148,17 +148,17 @@ impl GobsContext for GameContext {
         resource_manager().lock().stores_mut().remove(texture);
     }
 
-    async fn load_material(&mut self, filename: &str) {
-        MaterialsConfig::load_resources(filename).await;
+    async fn load_material(&mut self, filename: &str) -> Result<(), ResourceError> {
+        MaterialsConfig::load_resources(filename).await
     }
 
-    fn load_gltf(&mut self, filename: &str) -> SceneGraph {
-        let filename = load::get_asset_dir(filename, load::AssetType::MODEL).unwrap();
-        let mut gltf_loader = gltf_load::GLTFLoader::new().unwrap();
+    fn load_gltf(&mut self, filename: &str) -> Result<SceneGraph, AssetError> {
+        let filename = load::get_asset_dir(filename, load::AssetType::MODEL)?;
+        let mut gltf_loader = gltf_load::GLTFLoader::new()?;
 
-        gltf_loader.load(filename).expect("Load gltf");
+        gltf_loader.load(filename)?;
 
-        gltf_loader.scene
+        Ok(gltf_loader.scene)
     }
 }
 

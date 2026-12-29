@@ -19,19 +19,19 @@ use crate::{
 };
 
 #[derive(Debug, Deserialize, Serialize)]
-pub struct PassConfig {
+pub(crate) struct PassConfig {
     compute: HashMap<String, ComputePassConfig>,
     material: HashMap<String, MaterialPassConfig>,
     present: HashMap<String, PresentPassConfig>,
 }
 
 #[derive(Debug, Deserialize, Serialize)]
-pub struct ComputePassConfig {
+pub(crate) struct ComputePassConfig {
     pub pipeline: String,
 }
 
 #[derive(Debug, Deserialize, Serialize)]
-pub struct MaterialPassConfig {
+pub(crate) struct MaterialPassConfig {
     pub pipeline: Option<String>,
     #[serde(default)]
     pub scene_layout: Vec<SceneDataProp>,
@@ -40,7 +40,7 @@ pub struct MaterialPassConfig {
 }
 
 #[derive(Debug, Deserialize, Serialize)]
-pub struct PresentPassConfig {
+pub(crate) struct PresentPassConfig {
     pub target: String,
 }
 
@@ -55,13 +55,13 @@ impl PassConfig {
         })
     }
 
-    pub fn load_passes(filename: &str) -> Result<PassConfig, ResourceError> {
+    pub(crate) fn load_passes(filename: &str) -> Result<PassConfig, ResourceError> {
         let data = load::load_string_sync(filename, AssetType::RESOURCES)?;
 
         Self::load_with_data(&data)
     }
 
-    pub fn load_pass_data(
+    pub(crate) fn load_pass_data(
         ctx: &mut GfxContext,
         config: &PassConfig,
         pass_config_name: &str,

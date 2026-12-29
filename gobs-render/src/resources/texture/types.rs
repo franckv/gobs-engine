@@ -190,7 +190,7 @@ pub struct TextureSourceData {
     pub(crate) format: TextureFormat,
 }
 
-#[allow(dead_code)]
+#[expect(dead_code)]
 #[derive(Clone, Debug)]
 pub struct TextureProperties {
     pub(crate) format: TextureFormat,

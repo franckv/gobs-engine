@@ -4,14 +4,12 @@ pub mod manager;
 
 use thiserror::Error;
 
-use gobs_render::RenderError;
+use gobs_resource::ResourceError;
 
 #[derive(Debug, Error)]
 pub enum AssetError {
-    #[error("asset not found")]
-    AssetNotFound,
     #[error("GLTF error")]
     GLTFError(#[from] gltf::Error),
-    #[error("render error")]
-    RenderError(#[from] RenderError),
+    #[error("resource error")]
+    ResourceError(#[from] ResourceError),
 }

@@ -185,7 +185,7 @@ impl ResourceStores {
             .or_insert_with(|| Box::new(ResourceStore::<R>::default()))
             .any_mut()
             .downcast_mut::<ResourceStore<R>>()
-            .unwrap()
+            .expect("Downcast resource store")
     }
 
     pub fn values<R: ResourceType>(&self) -> impl Iterator<Item = ResourceInfo<'_, R>> {

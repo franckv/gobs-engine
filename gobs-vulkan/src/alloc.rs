@@ -1,7 +1,8 @@
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
 use ash::vk::{self, Handle};
 use gpu_allocator::{AllocatorDebugSettings, MemoryLocation, vulkan};
+use parking_lot::Mutex;
 
 use gobs_core::logger;
 use gobs_render_hal::BufferType;
@@ -49,7 +50,6 @@ impl Allocator {
         let allocation = self
             .allocator
             .lock()
-            .unwrap()
             .allocate(&vulkan::AllocationCreateDesc {
                 name: label,
                 requirements: mem_req,
@@ -86,7 +86,6 @@ impl Allocator {
         let allocation = self
             .allocator
             .lock()
-            .unwrap()
             .allocate(&vulkan::AllocationCreateDesc {
                 name: label,
                 requirements: mem_req,
@@ -119,6 +118,6 @@ impl Allocator {
 
 impl Drop for Allocator {
     fn drop(&mut self) {
-        tracing::debug!(target: logger::MEMORY, "Drop allocator: {:?}", self.allocator.lock().unwrap());
+        tracing::debug!(target: logger::MEMORY, "Drop allocator: {:?}", self.allocator.lock());
     }
 }

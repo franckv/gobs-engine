@@ -29,7 +29,7 @@ impl<Context: GobsContext> GobsGame for App<Context> {
 
         let (vertex_buffer, index_buffer) = Self::load_mesh(gfx, cmd.as_mut());
 
-        let pipeline = Self::create_pipeline(gfx);
+        let pipeline = Self::create_pipeline(gfx)?;
 
         Ok(App {
             cmd,
@@ -162,11 +162,11 @@ impl<Context: GobsContext> App<Context> {
         (vertex_buffer, index_buffer)
     }
 
-    fn create_pipeline(gfx: &mut GfxContext) -> Handle {
-        let shader =
-            load::get_asset_dir("color_buffer_reference.spv", load::AssetType::SHADER).unwrap();
+    fn create_pipeline(gfx: &mut GfxContext) -> Result<Handle, AppError> {
+        let shader = load::get_asset_dir("color_buffer_reference.spv", load::AssetType::SHADER)?;
 
-        gfx.create_graphics_pipeline("color")
+        Ok(gfx
+            .create_graphics_pipeline("color")
             .vertex_shader(&shader, "vertex_main")
             .fragment_shader(&shader, "fragment_main")
             .push_constants(ObjectDataLayout::new(false).prop(ObjectDataProp::VertexBufferAddress))
@@ -177,7 +177,7 @@ impl<Context: GobsContext> App<Context> {
             .dynamic_states(&[DynamicStateElem::Viewport, DynamicStateElem::Scissor])
             .front_face(FrontFace::CCW)
             .cull_mode(CullMode::Back)
-            .build(gfx)
+            .build(gfx))
     }
 }
 

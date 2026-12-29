@@ -4,6 +4,7 @@ use gobs::{
     core::{Color, Input, logger},
     game::{AppError, Application, GameContext, GobsContext, GobsGame},
     render::Snapshot,
+    resource::ResourceError,
     scene::scene::Scene,
 };
 
@@ -33,7 +34,7 @@ impl<Context: GobsContext> GobsGame for App<Context> {
     }
 
     async fn start(&mut self, ctx: &mut Context) {
-        self.init(ctx);
+        self.init(ctx).expect("init");
     }
 
     fn update(&mut self, ctx: &mut Context, delta: f32) {
@@ -84,14 +85,16 @@ impl<Context: GobsContext> GobsGame for App<Context> {
 }
 
 impl<Context: GobsContext> App<Context> {
-    fn init(&mut self, ctx: &mut Context) {
+    fn init(&mut self, ctx: &mut Context) -> Result<(), AppError> {
         tracing::info!(target: logger::APP, "Load scene");
-        let graph = ctx.load_gltf(examples::GLTF_MODEL);
+        let graph = ctx.load_gltf(examples::GLTF_MODEL)?;
 
         self.scene
             .graph
             .insert_subgraph(self.scene.graph.root, graph.root, &graph)
-            .unwrap();
+            .ok_or(ResourceError::InvalidData)?;
+
+        Ok(())
     }
 }
 

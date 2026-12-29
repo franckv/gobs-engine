@@ -2,6 +2,7 @@ use gobs_core::logger;
 use gobs_render_hal::{
     BufferPool, BufferType, CommandBuffer, CommandQueueType, GfxContext, Handle,
 };
+use gobs_resource::ResourceError;
 
 pub(crate) struct ResourceUploader {
     cmd: Box<dyn CommandBuffer>,
@@ -10,7 +11,7 @@ pub(crate) struct ResourceUploader {
 }
 
 impl ResourceUploader {
-    pub fn new(ctx: &mut GfxContext) -> Self {
+    pub(crate) fn new(ctx: &mut GfxContext) -> Self {
         Self {
             cmd: ctx.create_command_buffer("Data uploader", CommandQueueType::Transfer),
             buffer_pool: BufferPool::new(),
@@ -18,23 +19,27 @@ impl ResourceUploader {
         }
     }
 
-    pub fn cmd(&mut self) -> &mut dyn CommandBuffer {
+    pub(crate) fn cmd(&mut self) -> &mut dyn CommandBuffer {
         self.cmd.as_mut()
     }
 
-    pub fn begin(&mut self, ctx: &mut GfxContext, size: usize) -> Handle {
+    pub(crate) fn begin(
+        &mut self,
+        ctx: &mut GfxContext,
+        size: usize,
+    ) -> Result<Handle, ResourceError> {
         if !self.recording {
             self.start_recording();
         }
 
         let staging = self
             .buffer_pool
-            .allocate(ctx, "staging", size, BufferType::Staging);
+            .allocate(ctx, "staging", size, BufferType::Staging)?;
 
-        staging.buffer
+        Ok(staging.buffer)
     }
 
-    pub fn flush(&mut self) {
+    pub(crate) fn flush(&mut self) {
         if self.recording {
             self.stop_recording();
         }

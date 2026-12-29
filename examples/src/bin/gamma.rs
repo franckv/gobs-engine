@@ -54,7 +54,7 @@ impl<Context: GobsContext> GobsGame for App<Context> {
     }
 
     async fn start(&mut self, ctx: &mut Context) {
-        self.init(ctx).await;
+        self.init(ctx).await.expect("init");
     }
 
     fn close(&mut self, _ctx: &mut Context) {
@@ -63,12 +63,16 @@ impl<Context: GobsContext> GobsGame for App<Context> {
 }
 
 impl<Context: GobsContext> App<Context> {
-    async fn init(&mut self, ctx: &mut Context) {
+    async fn init(&mut self, ctx: &mut Context) -> Result<(), AppError> {
         let cube_size = 600.;
 
-        ctx.load_material("materials.ron").await;
+        ctx.load_material("materials.ron").await?;
 
-        let checker_material = ctx.new_material("gamma").from_base("gamma").build();
+        let material_name = "gamma";
+        let checker_material = ctx
+            .new_material(material_name)
+            .from_base(material_name)
+            .build()?;
 
         let checker_mesh = ctx
             .new_mesh("checker")
@@ -88,7 +92,8 @@ impl<Context: GobsContext> App<Context> {
             .with_material(checker_material)
             .build();
 
-        let grey_material = ctx.new_material("grey").from_base("color").build();
+        let material_name = "color";
+        let grey_material = ctx.new_material("grey").from_base(material_name).build()?;
 
         let grey_mesh = ctx
             .new_mesh("greybox")
@@ -119,6 +124,8 @@ impl<Context: GobsContext> App<Context> {
             NodeValue::Model(greybox),
             Transform::IDENTITY,
         );
+
+        Ok(())
     }
 }
 

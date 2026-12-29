@@ -1,11 +1,11 @@
-use std::{fs, process::Command};
+use std::{fs, io, process::Command};
 
 const EXAMPLES_DIR: &str = "examples/src/bin/";
 const NAME: &str = "all";
 
-fn main() {
-    let examples: Vec<String> = fs::read_dir(EXAMPLES_DIR)
-        .unwrap()
+#[expect(clippy::print_stdout)]
+fn main() -> io::Result<()> {
+    let examples: Vec<String> = fs::read_dir(EXAMPLES_DIR)?
         .filter_map(|entry| entry.ok())
         .filter_map(|entry| {
             entry
@@ -21,13 +21,14 @@ fn main() {
 
         let status = Command::new("cargo")
             .args(["run", "--bin", &example])
-            .status()
-            .unwrap();
+            .status()?;
 
         if !status.success() {
-            panic!("status: {:?}", status);
+            return Err(io::Error::other(format!("status: {:?}", status)));
         }
 
         println!("status: {:?}", status);
     }
+
+    Ok(())
 }

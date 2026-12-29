@@ -35,7 +35,7 @@ impl ResourceProperties for MaterialProperties {
 }
 
 impl MaterialProperties {
-    #[allow(clippy::too_many_arguments)]
+    #[expect(clippy::too_many_arguments)]
     pub fn new(
         name: &str,
         vertex_shader: &str,

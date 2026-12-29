@@ -8,3 +8,5 @@ edition = { workspace = true }
 fs_extra = { workspace = true }
 tracing = { workspace = true }
 
+[lints]
+workspace = true

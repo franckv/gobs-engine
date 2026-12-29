@@ -2,7 +2,7 @@ use uuid::Uuid;
 
 use gobs_core::Color;
 
-pub type LightId = Uuid;
+pub(crate) type LightId = Uuid;
 
 #[derive(Clone, Debug)]
 pub struct Light {

@@ -11,7 +11,7 @@ use gobs::{
 
 use examples::InputManager;
 
-#[allow(unused)]
+#[expect(unused)]
 #[derive(Clone, Copy, Debug)]
 struct VoxelData {
     block_type: u32,
@@ -29,7 +29,7 @@ struct World<Context: GobsContext> {
 }
 
 impl<Context: GobsContext> World<Context> {
-    pub async fn new(ctx: &mut Context) -> Self {
+    async fn new(ctx: &mut Context) -> Result<Self, AppError> {
         let extent = ctx.extent();
 
         let yawn: f32 = 45.;
@@ -46,11 +46,11 @@ impl<Context: GobsContext> World<Context> {
 
         let light = Light::new(Color::WHITE);
 
-        let material = Self::create_color_material(ctx).await;
+        let material = Self::create_color_material(ctx).await?;
 
-        let selection = Self::create_selection_model(ctx);
+        let selection = Self::create_selection_model(ctx)?;
 
-        Self {
+        Ok(Self {
             camera,
             camera_transform: Transform::from_translation([-17., 27., 48.].into()),
             light,
@@ -59,22 +59,27 @@ impl<Context: GobsContext> World<Context> {
             meshes: HashMap::new(),
             selection,
             marker: PhantomData,
-        }
+        })
     }
 
-    async fn create_color_material(ctx: &mut Context) -> ResourceHandle<MaterialInstance> {
-        ctx.load_material("materials.ron").await;
+    async fn create_color_material(
+        ctx: &mut Context,
+    ) -> Result<ResourceHandle<MaterialInstance>, AppError> {
+        ctx.load_material("materials.ron").await?;
 
-        ctx.new_material("color.light")
-            .from_base("color.light")
-            .build()
+        let material_name = "color.light";
+        Ok(ctx
+            .new_material(material_name)
+            .from_base(material_name)
+            .build()?)
     }
 
-    fn create_selection_model(ctx: &mut Context) -> Arc<Model> {
+    fn create_selection_model(ctx: &mut Context) -> Result<Arc<Model>, AppError> {
+        let material_name = "color.light";
         let material = ctx
-            .new_material("color.light")
-            .from_base("color.light")
-            .build();
+            .new_material(material_name)
+            .from_base(material_name)
+            .build()?;
 
         let mesh = ctx
             .new_mesh("selection")
@@ -82,10 +87,11 @@ impl<Context: GobsContext> World<Context> {
             .for_material(material)
             .build();
 
-        ctx.new_model("selection")
+        Ok(ctx
+            .new_model("selection")
             .with_mesh(mesh)
             .with_material(material)
-            .build()
+            .build())
     }
 
     fn extract(&self, snapshot: &mut Snapshot) {
@@ -143,7 +149,7 @@ impl<Context: GobsContext> GobsGame for App<Context> {
 
     async fn create(ctx: &mut Context) -> Result<Self, AppError> {
         Ok(App {
-            world: World::new(ctx).await,
+            world: World::new(ctx).await?,
             input: InputManager::new(),
         })
     }
@@ -232,7 +238,6 @@ impl<Context: GobsContext> GobsGame for App<Context> {
     }
 }
 
-#[allow(unused)]
 impl<Context: GobsContext> App<Context> {
     fn load_plane(&mut self) {
         for z in 0..32 {

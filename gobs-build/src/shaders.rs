@@ -1,4 +1,4 @@
-use std::{fs, io, path::Path, process::Command};
+use std::{fs, io, process::Command};
 
 pub fn compile_glsl_shaders(path_in: &str, path_out: &str, asm_out: &str) -> Result<(), io::Error> {
     for f in fs::read_dir(path_in)? {
@@ -8,15 +8,13 @@ pub fn compile_glsl_shaders(path_in: &str, path_out: &str, asm_out: &str) -> Res
         }
 
         let file = f.path();
-        let file_name = file.to_str().unwrap();
+        let Some("comp" | "vert" | "frag") = file.extension().and_then(|e| e.to_str()) else {
+            continue;
+        };
+        let file_name = file.to_string_lossy();
 
         let spv_out = format!("{}.spv", file_name.replace(path_in, path_out));
         let asm_out = format!("{}.spvasm", file_name.replace(path_in, asm_out));
-
-        match f.path().extension().unwrap().to_string_lossy().as_ref() {
-            "comp" | "vert" | "frag" => (),
-            _ => continue,
-        };
 
         tracing::debug!("Shader (glsl): {file_name} -> {spv_out}");
 
@@ -82,24 +80,15 @@ pub fn compile_slang_shaders(
         }
 
         let file = f.path();
-        let file_name = file.to_str().unwrap();
-
-        let file_stem = Path::with_extension(&file, "");
-
-        let spv_out = format!(
-            "{}.spv",
-            file_stem.to_str().unwrap().replace(path_in, path_out)
-        );
-
-        let asm_out = format!(
-            "{}.spvasm",
-            file_stem.to_str().unwrap().replace(path_in, asm_out)
-        );
-
-        match f.path().extension().unwrap().to_string_lossy().as_ref() {
-            "slang" => (),
-            _ => continue,
+        let Some("slang") = file.extension().and_then(|e| e.to_str()) else {
+            continue;
         };
+
+        let file_name = file.to_string_lossy();
+        let file_stem = file.with_extension("").to_string_lossy().to_string();
+
+        let spv_out = format!("{}.spv", file_stem.replace(path_in, path_out));
+        let asm_out = format!("{}.spvasm", file_stem.replace(path_in, asm_out));
 
         tracing::debug!("Shader (slang): {} -> {}", file_name, spv_out);
 

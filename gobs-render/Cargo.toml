@@ -34,3 +34,6 @@ gobs-build = { workspace = true }
 
 [features]
 ci = []
+
+[lints]
+workspace = true

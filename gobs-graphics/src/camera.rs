@@ -12,7 +12,6 @@ use uuid::Uuid;
 use gobs_core::Transform;
 
 #[derive(Clone, Debug)]
-#[allow(dead_code)]
 pub enum ProjectionMode {
     Ortho(OrthoProjection),
     Perspective(PerspectiveProjection),
@@ -50,7 +49,7 @@ pub struct OrthoProjection {
     pub far: f32,
 }
 
-pub type CameraId = Uuid;
+pub(crate) type CameraId = Uuid;
 
 #[derive(Clone, Debug)]
 pub struct Camera {

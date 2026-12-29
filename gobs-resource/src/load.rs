@@ -1,10 +1,10 @@
 use std::{env, path::PathBuf};
 
-use futures::io;
 use image::DynamicImage;
-use thiserror::Error;
 
 use gobs_core::logger;
+
+use crate::ResourceError;
 
 // TODO: move to core
 pub enum AssetType {
@@ -15,21 +15,11 @@ pub enum AssetType {
     RESOURCES,
 }
 
-#[derive(Debug, Error)]
-pub enum LoadingError {
-    #[error("asset not found")]
-    AssetNotFound(String),
-    #[error("io error")]
-    IOError(#[from] io::Error),
-    #[error("cannot load image")]
-    ImageLoadingError(#[from] image::ImageError),
-}
-
-pub fn get_asset_dir(file_name: &str, ty: AssetType) -> Result<PathBuf, LoadingError> {
+pub fn get_asset_dir(file_name: &str, ty: AssetType) -> Result<PathBuf, ResourceError> {
     let current_exe = env::current_exe()?;
     let current_dir = current_exe
         .parent()
-        .ok_or(LoadingError::AssetNotFound(file_name.to_owned()))?;
+        .ok_or(ResourceError::AssetNotFound(file_name.to_owned()))?;
     let path = match ty {
         AssetType::SHADER => current_dir.join("shaders"),
         AssetType::MODEL => current_dir.join("assets/models"),
@@ -41,34 +31,33 @@ pub fn get_asset_dir(file_name: &str, ty: AssetType) -> Result<PathBuf, LoadingE
     Ok(path.join(file_name))
 }
 
-pub async fn load_string(file_name: &str, ty: AssetType) -> Result<String, LoadingError> {
+pub async fn load_string(file_name: &str, ty: AssetType) -> Result<String, ResourceError> {
     load_string_sync(file_name, ty)
 }
 
-pub fn load_string_sync(file_name: &str, ty: AssetType) -> Result<String, LoadingError> {
-    let path = get_asset_dir(file_name, ty)
-        .map_err(|_| LoadingError::AssetNotFound(file_name.to_string()))?;
+pub fn load_string_sync(file_name: &str, ty: AssetType) -> Result<String, ResourceError> {
+    let path = get_asset_dir(file_name, ty)?;
 
     tracing::debug!(target: logger::RESOURCES, "Loading string: {:?}", path);
 
     let txt = std::fs::read_to_string(path)
-        .map_err(|_| LoadingError::AssetNotFound(file_name.to_string()))?;
+        .map_err(|_| ResourceError::AssetNotFound(file_name.to_string()))?;
 
     Ok(txt)
 }
 
-pub async fn load_binary(file_name: &str, ty: AssetType) -> Result<Vec<u8>, LoadingError> {
+pub async fn load_binary(file_name: &str, ty: AssetType) -> Result<Vec<u8>, ResourceError> {
     let path = get_asset_dir(file_name, ty)?;
 
     tracing::debug!(target: logger::RESOURCES, "Loading bin: {:?}", path);
 
     let data =
-        std::fs::read(path).map_err(|_| LoadingError::AssetNotFound(file_name.to_string()))?;
+        std::fs::read(path).map_err(|_| ResourceError::AssetNotFound(file_name.to_string()))?;
 
     Ok(data)
 }
 
-pub async fn load_image(file_name: &str, ty: AssetType) -> Result<DynamicImage, LoadingError> {
+pub async fn load_image(file_name: &str, ty: AssetType) -> Result<DynamicImage, ResourceError> {
     let bytes = load_binary(file_name, ty).await?;
     let img = image::load_from_memory(&bytes)?;
 

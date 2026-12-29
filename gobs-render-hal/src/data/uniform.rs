@@ -3,10 +3,11 @@ use std::sync::Arc;
 use gobs_core::data::data_buffer::DataBuffer;
 use gobs_graphics::{AlignMode, Attribute, AttributeData};
 
-use crate::{BindResource, BindingGroupLayout, BufferType, RenderHAL};
+use crate::{BindResource, BindingGroupLayout, BufferType, Handle, RenderHAL};
 
 pub struct UniformBuffer {
     pub buffer: BindResource,
+    handle: Handle,
 }
 
 impl UniformBuffer {
@@ -16,15 +17,16 @@ impl UniformBuffer {
         bind_layout: Arc<BindingGroupLayout>,
         data_layout: &UniformLayout,
     ) -> Self {
-        let buffer = hal.create_buffer(label, data_layout.size(), BufferType::Uniform);
+        let handle = hal.create_buffer(label, data_layout.size(), BufferType::Uniform);
 
         UniformBuffer {
-            buffer: BindResource::with_resources(bind_layout, vec![buffer]),
+            buffer: BindResource::with_resources(bind_layout, vec![handle]),
+            handle,
         }
     }
 
     pub fn update(&self, hal: &mut dyn RenderHAL, uniform_data: &[u8]) {
-        hal.upload_buffer(self.buffer.slot(0).unwrap(), uniform_data, 0);
+        hal.upload_buffer(self.handle, uniform_data, 0);
     }
 }
 

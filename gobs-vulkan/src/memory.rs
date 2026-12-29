@@ -60,7 +60,6 @@ impl Drop for Memory {
         self.allocator
             .allocator
             .lock()
-            .unwrap()
             .free(self.allocation.take().unwrap())
             .unwrap();
     }

@@ -57,7 +57,9 @@ where
             .with_title(&self.title)
             .with_resizable(true);
 
-        let window = event_loop.create_window(window_attributes).unwrap();
+        let window = event_loop
+            .create_window(window_attributes)
+            .expect("Create main window");
 
         tracing::info!(target: logger::EVENTS, "Start main loop");
 
@@ -172,7 +174,7 @@ where
         let resource_manager = Self::build_resource_manager(gfx.as_mut());
         resource_manager_service().init(resource_manager);
 
-        let ui = UIRenderer::new(gfx.get_extent());
+        let ui = UIRenderer::new(gfx.get_extent()).expect("Build ui renderer");
 
         let ui_context = UIContext::new(gfx.get_extent());
 
@@ -183,7 +185,7 @@ where
 
         let mut runnable = R::create_with_gfx(&mut context, renderer.gfx.as_mut())
             .await
-            .unwrap();
+            .expect("Create runnable");
         runnable.start(&mut context).await;
         runnable.extract(&context, &mut self.snapshot);
         self.snapshot_prev = self.snapshot.clone();
@@ -263,10 +265,10 @@ where
 
     #[tracing::instrument(target = "profile", skip_all, level = "trace")]
     pub fn run(&mut self) {
-        let event_loop = EventLoop::new().unwrap();
+        let event_loop = EventLoop::new().expect("Create main loop");
         event_loop.set_control_flow(winit::event_loop::ControlFlow::Poll);
 
-        event_loop.run_app(self).unwrap();
+        event_loop.run_app(self).expect("Run main loop");
     }
 
     fn process_resize(&mut self) {
@@ -385,7 +387,7 @@ where
                 Self::update_frame(renderer, delta);
 
                 if let Some(ui_frame) = context.ui_mut().take_frame() {
-                    ui.update(ui_frame);
+                    ui.update(ui_frame).expect("Update ui");
                 }
 
                 match runnable.render(context, renderer.gfx.as_mut()) {
@@ -455,7 +457,7 @@ pub enum RenderMode {
     Bypass,
 }
 
-#[allow(async_fn_in_trait)]
+#[expect(async_fn_in_trait)]
 pub trait GobsGame: Sized {
     type Context: GobsContext;
 

@@ -8,7 +8,7 @@ use gobs_render_hal::{
     BlendMode, CullMode, ObjectDataLayout, ObjectDataProp, RenderHalConfig, UniformData as _,
 };
 use gobs_resource::{
-    ResourceLifetime,
+    ResourceError, ResourceLifetime,
     load::{self, AssetType},
     resource_manager,
 };
@@ -65,24 +65,29 @@ struct MaterialConfig {
 }
 
 impl MaterialsConfig {
-    pub async fn load_resources(filename: &str) {
-        let resources = load::load_string(filename, AssetType::RESOURCES)
-            .await
-            .unwrap();
+    pub async fn load_resources(filename: &str) -> Result<(), ResourceError> {
+        let resources = load::load_string(filename, AssetType::RESOURCES).await?;
 
-        Self::load_resources_with_data(&resources);
+        Self::load_resources_with_data(&resources)?;
+
+        Ok(())
     }
 
-    pub fn load_resources_sync(filename: &str) {
-        let resources = load::load_string_sync(filename, AssetType::RESOURCES).unwrap();
+    pub fn load_resources_sync(filename: &str) -> Result<(), ResourceError> {
+        let resources = load::load_string_sync(filename, AssetType::RESOURCES)?;
 
-        Self::load_resources_with_data(&resources);
+        Self::load_resources_with_data(&resources)?;
+
+        Ok(())
     }
 
-    pub fn load_resources_with_data(data: &str) {
-        let material_config: MaterialsConfig = ron::from_str(data).unwrap();
+    pub fn load_resources_with_data(data: &str) -> Result<(), ResourceError> {
+        let material_config: MaterialsConfig =
+            ron::from_str(data).map_err(|e| ResourceError::GenericError(e.to_string()))?;
 
         material_config.load_materials();
+
+        Ok(())
     }
 
     fn load_materials(&self) {

@@ -5,7 +5,7 @@ use egui_extras::{Column, TableBody, TableBuilder};
 use glam::Vec3;
 
 use gobs::{
-    core::Transform,
+    core::{Transform, logger},
     game::{AppInfo, GobsContext},
     render::{Material, MaterialInstance, Mesh, Pipeline, Renderer, Texture, TextureLoader},
     resource::{ResourceHandle, ResourceProperties, ResourceType, resource_manager, store},
@@ -16,7 +16,6 @@ use gobs::{
     },
 };
 
-#[allow(unused)]
 pub struct Ui<C> {
     show_resources: bool,
     show_texture: bool,
@@ -31,7 +30,7 @@ pub struct Ui<C> {
     context: PhantomData<C>,
 }
 
-#[allow(unused)]
+#[expect(unused)]
 impl<C> Ui<C>
 where
     C: GobsContext,
@@ -288,7 +287,9 @@ where
     }
 
     fn draw_node(&mut self, ui: &mut egui::Ui, graph: &SceneGraph, node_key: NodeId) {
-        let node = graph.get(node_key).unwrap();
+        let Some(node) = graph.get(node_key) else {
+            return;
+        };
         let node_name = match &node.base.value {
             NodeValue::None => "None",
             NodeValue::Model(_model) => "Model",
@@ -307,7 +308,7 @@ where
                 ui.selectable_value(&mut self.selected_node, node.base.id, node_name.to_string());
             })
             .body(|ui| {
-                for child in &graph.get(node_key).unwrap().base.children {
+                for child in &node.base.children {
                     self.draw_node(ui, graph, *child);
                 }
             });
@@ -518,20 +519,29 @@ where
         egui::Window::new("Texture")
             .open(&mut show_texture)
             .show(ui, |ui| {
-                if let Some(texture) = self.selected_texture {
-                    let texture_properties = resource_manager.stores().get(texture).unwrap().0;
+                if self.texture_view.is_none()
+                    && let Some(texture) = self.selected_texture
+                    && let Some((properties, _)) = resource_manager.stores().get(texture)
+                {
+                    let mut format = properties.format.clone();
+                    match TextureLoader::get_bytes(&properties.path, &mut format) {
+                        Ok(data) => {
+                            let size = format.extent.into();
+                            let img = ColorImage::from_rgba_unmultiplied(size, &data);
+                            self.texture_view =
+                                Some(ui.load_texture("texture-view", img, Default::default()));
+                        }
+                        Err(_) => {
+                            tracing::warn!(
+                                target: logger::UI,
+                                "Cannot read texture: {}", properties.name
+                            );
+                        }
+                    }
+                }
 
-                    if self.texture_view.is_none() {
-                        let mut format = texture_properties.format.clone();
-                        let data = TextureLoader::get_bytes(&texture_properties.path, &mut format)
-                            .unwrap();
-                        let size = format.extent.into();
-                        let img = ColorImage::from_rgba_unmultiplied(size, &data);
-                        let texture = ui.load_texture("texture-view", img, Default::default());
-                        self.texture_view = Some(texture);
-                    };
-                    let texture = self.texture_view.as_ref().unwrap();
-                    ui.image((texture.id(), texture.resolution_vec2()));
+                if let Some(texture) = &self.texture_view {
+                    ui.image(texture);
                 }
             });
 

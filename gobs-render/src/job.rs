@@ -28,7 +28,7 @@ struct RenderJobState {
 }
 
 impl RenderJobState {
-    pub fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Self {
             last_pipeline: None,
             last_index_buffer: None,
@@ -42,7 +42,7 @@ impl RenderJobState {
         }
     }
 
-    pub fn switch_pipeline(&mut self, pipeline: Handle) {
+    pub(crate) fn switch_pipeline(&mut self, pipeline: Handle) {
         self.last_pipeline = Some(pipeline);
         self.scene_data_bound = false;
         self.texture_array_bound = false;
@@ -52,7 +52,7 @@ impl RenderJobState {
 }
 
 #[derive(Clone, Debug)]
-pub struct RenderStats {
+pub(crate) struct RenderStats {
     pub objects: u32,
     pub draws: u32,
     pub pipelines: u32,
@@ -62,7 +62,7 @@ pub struct RenderStats {
 }
 
 impl RenderStats {
-    pub fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Self {
             objects: 0,
             draws: 0,
@@ -104,7 +104,7 @@ struct DrawCall {
     index_len: usize,
 }
 
-pub struct RenderJob<'a> {
+pub(crate) struct RenderJob<'a> {
     state: RenderJobState,
     stats: RenderStats,
     fixed_pipeline: Option<Handle>,
@@ -112,7 +112,7 @@ pub struct RenderJob<'a> {
 }
 
 impl<'a> RenderJob<'a> {
-    pub fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Self {
             state: RenderJobState::new(),
             stats: RenderStats::new(),
@@ -121,19 +121,19 @@ impl<'a> RenderJob<'a> {
         }
     }
 
-    pub fn with_pipeline(mut self, fixed_pipeline: Option<Handle>) -> Self {
+    pub(crate) fn with_pipeline(mut self, fixed_pipeline: Option<Handle>) -> Self {
         self.fixed_pipeline = fixed_pipeline;
 
         self
     }
 
-    pub fn with_scene_buffer(mut self, scene_buffer: &'a UniformBuffer) -> Self {
+    pub(crate) fn with_scene_buffer(mut self, scene_buffer: &'a UniformBuffer) -> Self {
         self.scene_buffer = Some(scene_buffer);
 
         self
     }
 
-    pub fn should_render(
+    pub(crate) fn should_render(
         pass_name: &str,
         pass_render_flags: RenderFlags,
         render_object: &RenderObject,
@@ -148,7 +148,7 @@ impl<'a> RenderJob<'a> {
     }
 
     #[tracing::instrument(target = "profile", skip_all, level = "trace")]
-    pub fn draw_list(
+    pub(crate) fn draw_list(
         &mut self,
         ctx: &mut GfxContext,
         frame: &mut FrameData,

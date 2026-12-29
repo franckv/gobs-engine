@@ -23,3 +23,6 @@ tracing-subscriber = { workspace = true}
 
 [features]
 thread-local-services = []
+
+[lints]
+workspace = true

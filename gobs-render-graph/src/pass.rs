@@ -16,7 +16,6 @@ pub enum RenderPassType {
     Present,
 }
 
-#[allow(dead_code)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Deserialize, Serialize)]
 pub enum AttachmentAccess {
     #[default]
@@ -26,7 +25,6 @@ pub enum AttachmentAccess {
 }
 
 // TODO: separate type (ex. Color) from usage (ex. Transfer)
-#[allow(dead_code)]
 #[derive(Clone, Copy, Debug, Default)]
 pub enum AttachmentType {
     #[default]
@@ -36,7 +34,6 @@ pub enum AttachmentType {
     Transfer,
 }
 
-#[allow(dead_code)]
 #[derive(Clone, Default)]
 pub struct Attachment {
     pub ty: AttachmentType,

@@ -26,7 +26,7 @@ fn default_true() -> bool {
 }
 
 #[derive(Debug, Deserialize, Serialize)]
-pub struct RenderPassConfig {
+pub(crate) struct RenderPassConfig {
     pub ty: RenderPassType,
     pub config: String,
     #[serde(default)]
