@@ -16,11 +16,18 @@ fn main() -> io::Result<()> {
         .filter(|entry| entry != NAME)
         .collect();
 
+    let default_config = "game.max_ticks=60";
+    let config = match std::env::var("GOBS_CONFIG") {
+        Ok(config) => format!("{default_config};{config}"),
+        Err(_) => default_config.to_string(),
+    };
+
     for example in examples {
         println!("example: {:?}", example);
 
         let status = Command::new("cargo")
             .args(["run", "--bin", &example])
+            .env("GOBS_CONFIG", &config)
             .status()?;
 
         if !status.success() {
