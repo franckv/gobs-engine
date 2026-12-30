@@ -7,39 +7,10 @@ use gobs_render_hal::GfxContext;
 use crate::{
     RenderBatch, RenderConfig,
     cache::RenderCache,
+    fps::FpsTimer,
     pass::{ComputePass, MaterialPass, PassConfig, PassData, PresentPass},
     resources::PipelinesConfig,
 };
-
-struct FpsTimer {
-    fps: u32,
-    fps_time: f32,
-    fps_frames: u32,
-}
-
-impl FpsTimer {
-    pub(crate) fn new() -> Self {
-        Self {
-            fps: 0,
-            fps_time: 0.,
-            fps_frames: 0,
-        }
-    }
-
-    pub(crate) fn update(&mut self, delta: f32) {
-        self.fps_time += delta;
-        self.fps_frames += 1;
-        if self.fps_time >= 1. {
-            self.fps = (self.fps_frames as f32 / self.fps_time).round() as u32;
-            self.fps_time = 0.;
-            self.fps_frames = 0;
-        }
-    }
-
-    pub(crate) fn fps(&self) -> u32 {
-        self.fps
-    }
-}
 
 pub struct Renderer {
     pub graph: FrameGraph,
@@ -57,12 +28,16 @@ impl Renderer {
 
         let default_extent = gfx.get_extent();
 
+        let mut caches = RenderCache::new(gfx.as_mut());
+
         let mut graph = {
             let config = config().read();
+
             if config.get_bool(RenderConfig::LoadGraph) {
                 PipelinesConfig::load_resources(
-                    gfx.as_ref(),
+                    gfx.as_mut(),
                     &config.get_string(RenderConfig::PipelineFileName),
+                    &mut caches.pipeline,
                 )
                 .expect("Load pipelines");
 
@@ -80,6 +55,7 @@ impl Renderer {
                         &passes_config,
                         &pass_metadata.config,
                         ty,
+                        &caches.pipeline,
                     ) {
                         passes.insert(pass_metadata.id, pass_data);
                     } else {
@@ -104,8 +80,6 @@ impl Renderer {
                 FrameData::new(gfx.as_mut(), id, frames_in_flight, stats)
             })
             .collect();
-
-        let caches = RenderCache::new(gfx.as_mut());
 
         Self {
             graph,
@@ -271,5 +245,12 @@ impl Renderer {
 
     pub fn wait(&mut self) {
         self.gfx.wait();
+    }
+}
+
+impl Drop for Renderer {
+    fn drop(&mut self) {
+        self.gfx.wait();
+        self.caches.clear(self.gfx.as_mut());
     }
 }

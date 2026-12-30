@@ -16,19 +16,20 @@ pub enum AssetType {
 }
 
 pub fn get_asset_dir(file_name: &str, ty: AssetType) -> Result<PathBuf, ResourceError> {
-    let current_exe = env::current_exe()?;
-    let current_dir = current_exe
-        .parent()
-        .ok_or(ResourceError::AssetNotFound(file_name.to_owned()))?;
-    let path = match ty {
-        AssetType::SHADER => current_dir.join("shaders"),
-        AssetType::MODEL => current_dir.join("assets/models"),
-        AssetType::IMAGE => current_dir.join("assets/textures"),
-        AssetType::DATA => current_dir.join("assets/data"),
-        AssetType::RESOURCES => current_dir.join("resources"),
+    let dir = match ty {
+        AssetType::SHADER => "shaders",
+        AssetType::MODEL => "assets/models",
+        AssetType::IMAGE => "assets/textures",
+        AssetType::DATA => "assets/data",
+        AssetType::RESOURCES => "resources",
     };
 
-    Ok(path.join(file_name))
+    env::current_exe()?
+        .ancestors()
+        .map(|parent| parent.join(dir))
+        .find(|path| path.is_dir())
+        .map(|path| path.join(file_name))
+        .ok_or(ResourceError::AssetNotFound(file_name.to_owned()))
 }
 
 pub async fn load_string(file_name: &str, ty: AssetType) -> Result<String, ResourceError> {

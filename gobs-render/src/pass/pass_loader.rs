@@ -7,15 +7,14 @@ use gobs_render_hal::{GfxContext, UniformData as _};
 use gobs_resource::{
     ResourceError,
     load::{self, AssetType},
-    resource_manager,
 };
 
 use crate::{
+    cache::PipelineCache,
     data::{RenderFlags, SceneDataLayout, SceneDataProp},
     pass::{
         PassData, compute::ComputePassData, material::MaterialPassData, present::PresentPassData,
     },
-    resources::Pipeline,
 };
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -66,13 +65,14 @@ impl PassConfig {
         config: &PassConfig,
         pass_config_name: &str,
         pass_type: RenderPassType,
+        cache: &PipelineCache,
     ) -> Option<PassData> {
         match pass_type {
             RenderPassType::Compute => {
-                Self::load_compute_pass_data(ctx, &config.compute, pass_config_name)
+                Self::load_compute_pass_data(&config.compute, pass_config_name, cache)
             }
             RenderPassType::Material => {
-                Self::load_material_pass_data(ctx, &config.material, pass_config_name)
+                Self::load_material_pass_data(ctx, &config.material, pass_config_name, cache)
             }
             RenderPassType::Present => {
                 Self::load_present_pass_data(&config.present, pass_config_name)
@@ -81,18 +81,14 @@ impl PassConfig {
     }
 
     fn load_compute_pass_data(
-        ctx: &mut GfxContext,
         config: &HashMap<String, ComputePassConfig>,
         pass_config_name: &str,
+        cache: &PipelineCache,
     ) -> Option<PassData> {
         let pass_config = config.get(pass_config_name)?;
 
-        let mut resource_manager = resource_manager().lock();
-
-        let pipeline = resource_manager
-            .get_by_name::<Pipeline>(&pass_config.pipeline)
-            .and_then(|handle| resource_manager.get_data(ctx, &handle).ok())
-            .map(|data| data.data.pipeline)
+        let pipeline = cache
+            .get(&pass_config.pipeline)
             .expect("No pipeline for compute pass");
 
         Some(PassData::Compute(ComputePassData::new(pipeline)))
@@ -102,16 +98,14 @@ impl PassConfig {
         ctx: &mut GfxContext,
         config: &HashMap<String, MaterialPassConfig>,
         pass_config_name: &str,
+        cache: &PipelineCache,
     ) -> Option<PassData> {
         let pass_config = config.get(pass_config_name)?;
 
-        let mut resource_manager = resource_manager().lock();
-
-        let pipeline = pass_config.pipeline.as_ref().and_then(|pipeline| {
-            resource_manager
-                .get_by_name::<Pipeline>(pipeline)
-                .and_then(|handle| resource_manager.get_data(ctx, &handle).ok())
-                .map(|data| data.data.pipeline)
+        let pipeline = pass_config.pipeline.as_ref().map(|pipeline_name| {
+            cache
+                .get(pipeline_name)
+                .expect("No pipeline for material pass")
         });
 
         let render_flags = pass_config.flags;
@@ -151,7 +145,10 @@ mod tests {
     use gobs_resource::{SharedResourceManager, resource_manager_service};
     use gobs_vulkan::hal::VulkanHAL;
 
-    use crate::pass::{PassData, pass_loader::PassConfig};
+    use crate::{
+        cache::PipelineCache,
+        pass::{PassData, pass_loader::PassConfig},
+    };
 
     fn setup() {
         let sub = FmtSubscriber::builder()
@@ -177,11 +174,18 @@ mod tests {
 
         let data = include_str!("../../../examples/resources/pass_config.ron");
 
+        let cache = PipelineCache::new();
+
         let pass_config = PassConfig::load_with_data(data).unwrap();
 
-        let pass_data =
-            PassConfig::load_pass_data(ctx.as_mut(), &pass_config, "ui", RenderPassType::Material)
-                .unwrap();
+        let pass_data = PassConfig::load_pass_data(
+            ctx.as_mut(),
+            &pass_config,
+            "ui",
+            RenderPassType::Material,
+            &cache,
+        )
+        .unwrap();
 
         assert!(matches!(pass_data, PassData::Material(_)));
     }

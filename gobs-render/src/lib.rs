@@ -1,8 +1,9 @@
 mod batch;
 mod builder;
-pub(crate) mod cache;
+mod cache;
 mod config;
 mod data;
+mod fps;
 mod job;
 mod material_system;
 mod model;

@@ -6,17 +6,16 @@ use gobs_core::{ImageFormat, logger};
 use gobs_graphics::VertexAttribute;
 use gobs_render_hal::{
     BindingGroupType, CompareOp, CullMode, DescriptorStage, DescriptorType, FrontFace, GfxContext,
-    ObjectDataLayout, ObjectDataProp, PolygonMode, UniformData as _,
+    Handle, ObjectDataLayout, ObjectDataProp, PolygonMode, UniformData as _,
 };
 use gobs_resource::{
-    ResourceError, ResourceLifetime,
+    ResourceError,
     load::{self, AssetType},
-    resource_manager,
 };
 
 use crate::{
+    cache::{ComputePipelineDescriptor, GraphicsPipelineDescriptor, PipelineCache},
     data::{SceneDataLayout, SceneDataProp},
-    resources::{Pipeline, PipelineProperties},
 };
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -79,45 +78,50 @@ struct DepthConfig {
 }
 
 impl PipelinesConfig {
-    pub(crate) fn load_resources(ctx: &GfxContext, filename: &str) -> Result<(), ResourceError> {
+    pub(crate) fn load_resources(
+        ctx: &mut GfxContext,
+        filename: &str,
+        cache: &mut PipelineCache,
+    ) -> Result<(), ResourceError> {
         let data = load::load_string_sync(filename, AssetType::RESOURCES)?;
 
-        Self::load_resources_with_data(ctx, &data)
+        Self::load_resources_with_data(ctx, &data, cache)
     }
 
-    fn load_resources_with_data(ctx: &GfxContext, data: &str) -> Result<(), ResourceError> {
+    fn load_resources_with_data(
+        ctx: &mut GfxContext,
+        data: &str,
+        cache: &mut PipelineCache,
+    ) -> Result<(), ResourceError> {
         let options = ron::options::Options::default()
             .with_default_extension(ron::extensions::Extensions::IMPLICIT_SOME);
         let config: PipelinesConfig = options
             .from_str(data)
             .map_err(|_| ResourceError::InvalidData)?;
 
-        let mut resource_manager = resource_manager().lock();
-
         for pipeline_name in config.compute_pipelines.keys() {
-            let pipeline = Self::load_compute_pipeline(&config, pipeline_name);
-            if let Some(pipeline) = pipeline {
-                resource_manager.add::<Pipeline>(pipeline, ResourceLifetime::Static, true);
-            }
+            let _ = Self::load_compute_pipeline(ctx, &config, pipeline_name, cache);
         }
 
         for pipeline_name in config.graphics_pipelines.keys() {
-            let pipeline = Self::load_graphics_pipeline(ctx, &config, pipeline_name);
-            if let Some(pipeline) = pipeline {
-                resource_manager.add::<Pipeline>(pipeline, ResourceLifetime::Static, true);
-            }
+            let _ = Self::load_graphics_pipeline(ctx, &config, pipeline_name, cache);
         }
 
         Ok(())
     }
 
-    fn load_compute_pipeline(config: &PipelinesConfig, name: &str) -> Option<PipelineProperties> {
+    fn load_compute_pipeline(
+        ctx: &mut GfxContext,
+        config: &PipelinesConfig,
+        name: &str,
+        cache: &mut PipelineCache,
+    ) -> Option<Handle> {
         let pipeline = config.compute_pipelines.get(name)?;
 
-        let mut props = PipelineProperties::compute(name);
+        let mut descriptor = ComputePipelineDescriptor::new(name);
 
         if let Some(shader) = &pipeline.compute_shader {
-            props = props
+            descriptor = descriptor
                 .compute_shader(&shader.file)
                 .compute_entry(&shader.entry);
         }
@@ -125,20 +129,21 @@ impl PipelinesConfig {
         let mut last_group = BindingGroupType::None;
         for binding in &pipeline.bindings {
             if binding.group != last_group {
-                props = props.binding_group(binding.group);
+                descriptor = descriptor.binding_group(binding.group);
                 last_group = binding.group;
             }
-            props = props.binding(binding.descriptor_type, binding.stage, binding.count);
+            descriptor = descriptor.binding(binding.descriptor_type, binding.stage, binding.count);
         }
 
-        Some(PipelineProperties::Compute(props))
+        cache.load_compute(ctx, &descriptor, name).ok()
     }
 
     fn load_graphics_pipeline(
-        ctx: &GfxContext,
+        ctx: &mut GfxContext,
         config: &PipelinesConfig,
         name: &str,
-    ) -> Option<PipelineProperties> {
+        cache: &mut PipelineCache,
+    ) -> Option<Handle> {
         let pipeline = config.graphics_pipelines.get(name)?;
 
         let mut object_layout = ObjectDataLayout::new(pipeline.object_instancing);
@@ -157,10 +162,9 @@ impl PipelinesConfig {
             scene_layout = scene_layout.prop(*prop);
         }
 
-        let mut props = PipelineProperties::graphics(name)
+        let mut descriptor = GraphicsPipelineDescriptor::new(name)
             .object_data_layout(object_layout)
             .push_data_layout(push_layout)
-            .pool_size(ctx.frames_in_flight())
             .vertex_attributes(pipeline.vertex_attributes)
             .polygon_mode(pipeline.polygon_mode)
             .cull_mode(pipeline.cull_mode)
@@ -171,41 +175,41 @@ impl PipelinesConfig {
         let mut last_group = BindingGroupType::None;
         for binding in &pipeline.bindings {
             if binding.group != last_group {
-                props = props.binding_group(binding.group);
+                descriptor = descriptor.binding_group(binding.group);
                 last_group = binding.group;
             }
-            props = props.binding(binding.descriptor_type, binding.stage, binding.count);
+            descriptor = descriptor.binding(binding.descriptor_type, binding.stage, binding.count);
         }
 
         if let Some(format) = pipeline.attachments.color_format {
-            props = props.color_format(format);
+            descriptor = descriptor.color_format(format);
         }
         if let Some(format) = pipeline.attachments.depth_format {
-            props = props.depth_format(format);
+            descriptor = descriptor.depth_format(format);
         }
 
         if let Some(shader) = &pipeline.vertex_shader {
-            props = props
+            descriptor = descriptor
                 .vertex_shader(&shader.file)
                 .vertex_entry(&shader.entry);
         }
 
         if let Some(shader) = &pipeline.fragment_shader {
-            props = props
+            descriptor = descriptor
                 .fragment_shader(&shader.file)
                 .fragment_entry(&shader.entry);
         }
 
         if pipeline.depth_test.enable {
-            props = props.depth_test_enable(
+            descriptor = descriptor.depth_test_enable(
                 pipeline.depth_test.write_enable,
                 pipeline.depth_test.compare,
             );
         } else {
-            props = props.depth_test_disable();
+            descriptor = descriptor.depth_test_disable();
         }
 
-        Some(PipelineProperties::Graphics(props))
+        cache.load_graphics(ctx, &descriptor, name).ok()
     }
 }
 
@@ -222,9 +226,12 @@ mod tests {
     use gobs_resource::{SharedResourceManager, resource_manager_service};
     use gobs_vulkan::hal::VulkanHAL;
 
-    use crate::resources::{
-        PipelinesConfig,
-        pipeline::pipeline_config::{AttachmentFormat, DepthConfig, GraphicsPipelineConfig},
+    use crate::{
+        cache::PipelineCache,
+        resources::{
+            PipelinesConfig,
+            pipeline::pipeline_config::{AttachmentFormat, DepthConfig, GraphicsPipelineConfig},
+        },
     };
 
     fn setup() {
@@ -244,14 +251,16 @@ mod tests {
         config.register::<RenderHalConfig>();
         config_service().init_local(config);
 
-        let ctx = VulkanHAL::create_hal("test", None, false);
+        let mut ctx = VulkanHAL::create_hal("test", None, false);
 
         let resource_manager = SharedResourceManager::new(ctx.frames_in_flight());
         resource_manager_service().init_local(resource_manager);
 
         let data = include_str!("../../../../examples/resources/pipelines.ron");
 
-        PipelinesConfig::load_resources_with_data(ctx.as_ref(), data).unwrap();
+        let mut cache = PipelineCache::new();
+
+        PipelinesConfig::load_resources_with_data(ctx.as_mut(), data, &mut cache).unwrap();
     }
 
     #[test]
@@ -263,21 +272,27 @@ mod tests {
         config.register::<RenderHalConfig>();
         config_service().init_local(config);
 
-        let ctx = VulkanHAL::create_hal("test", None, false);
+        let mut ctx = VulkanHAL::create_hal("test", None, false);
 
         let resource_manager = SharedResourceManager::new(ctx.frames_in_flight());
         resource_manager_service().init_local(resource_manager);
 
         let data = include_str!("../../../../examples/resources/pipelines.ron");
 
+        let mut cache = PipelineCache::new();
+
         let options = ron::options::Options::default()
             .with_default_extension(ron::extensions::Extensions::IMPLICIT_SOME);
 
         let pipeline_config: PipelinesConfig = options.from_str(data).unwrap();
 
-        let _pipeline =
-            PipelinesConfig::load_graphics_pipeline(ctx.as_ref(), &pipeline_config, "wireframe")
-                .unwrap();
+        let _pipeline = PipelinesConfig::load_graphics_pipeline(
+            ctx.as_mut(),
+            &pipeline_config,
+            "wireframe",
+            &mut cache,
+        )
+        .unwrap();
     }
 
     #[test]
