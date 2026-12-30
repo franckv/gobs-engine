@@ -22,7 +22,7 @@ pub enum ConfigValue {
 
 #[derive(Error, Debug)]
 pub enum ConfigError {
-    #[error("config parsing error")]
+    #[error("config parsing error: {0}")]
     ParseError(String),
 }
 

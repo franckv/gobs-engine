@@ -96,7 +96,7 @@ where
 
                 self.accumulator += delta.min(0.25);
 
-                while self.accumulator >= self.dt {
+                while !self.close_requested && self.accumulator >= self.dt {
                     self.accumulator -= self.dt;
                     self.process_simulation(self.dt);
                 }
@@ -364,7 +364,7 @@ where
             // tick starts at 1
             context.set_tick(context.tick() + 1);
 
-            if self.max_ticks > 0 && context.tick() > self.max_ticks as u64 {
+            if self.max_ticks > 0 && context.tick() >= self.max_ticks as u64 {
                 tracing::info!(target: logger::EVENTS, "Max ticks exceeded, stopping");
                 self.close_requested = true;
             }
