@@ -20,7 +20,7 @@ use crate::{
 
 pub struct VkCommandBuffer {
     pub(crate) command: CommandBuffer,
-    pub frame_number: usize,
+    pub frame_number: u64,
     pub fence: Fence,
     vertex_buffer_slot: usize,
 }
@@ -41,7 +41,7 @@ impl VkCommandBuffer {
 }
 
 impl hal::CommandBuffer for VkCommandBuffer {
-    fn begin(&mut self, frame_number: usize) {
+    fn begin(&mut self, frame_number: u64) {
         self.command.begin();
         self.frame_number = frame_number;
     }

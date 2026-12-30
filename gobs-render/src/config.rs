@@ -13,13 +13,13 @@ pub enum RenderConfig {
 impl AsRef<str> for RenderConfig {
     fn as_ref(&self) -> &str {
         match self {
-            RenderConfig::GraphFileName => "config.render.graph.filename",
-            RenderConfig::GraphName => "config.render.graph.name",
-            RenderConfig::PipelineFileName => "config.render.pipeline.filename",
-            RenderConfig::LoadGraph => "config.render.graph.load",
-            RenderConfig::PassConfigFileName => "config.render.passconfig.filename",
-            RenderConfig::DrawBounds => "config.render.draw_bounds",
-            RenderConfig::DrawWire => "config.render.draw_wire",
+            RenderConfig::GraphFileName => "render.graph.filename",
+            RenderConfig::GraphName => "render.graph.name",
+            RenderConfig::PipelineFileName => "render.pipeline.filename",
+            RenderConfig::LoadGraph => "render.graph.load",
+            RenderConfig::PassConfigFileName => "render.passconfig.filename",
+            RenderConfig::DrawBounds => "render.draw_bounds",
+            RenderConfig::DrawWire => "render.draw_wire",
         }
     }
 }

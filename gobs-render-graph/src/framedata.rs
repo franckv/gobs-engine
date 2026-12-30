@@ -3,7 +3,7 @@ use gobs_render_hal::{CommandBuffer, CommandQueueType, GfxContext, Handle};
 
 pub struct FrameData {
     pub id: usize,
-    pub frame_number: usize,
+    pub frame_number: u64,
     pub frames_in_flight: usize,
     pub command: Box<dyn CommandBuffer>,
     pub stats: Handle,
@@ -23,7 +23,7 @@ impl FrameData {
     }
 
     #[tracing::instrument(target = "profile", skip_all, level = "trace")]
-    pub fn wait(&mut self, frame_number: usize) {
+    pub fn wait(&mut self, frame_number: u64) {
         tracing::debug!(target: logger::RENDER, "Wait for frame in flight: {} / {}", self.id + 1, self.frames_in_flight);
 
         self.frame_number = frame_number;

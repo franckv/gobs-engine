@@ -1,4 +1,9 @@
-use serde::{Deserialize, Serialize};
+use std::str::FromStr;
+
+use serde::{
+    Deserialize, Serialize,
+    de::{IntoDeserializer, value::Error},
+};
 
 #[derive(Copy, Clone, Debug, Default, Deserialize, Serialize, PartialEq)]
 pub enum ImageFormat {
@@ -206,5 +211,13 @@ impl ImageFormat {
             ImageFormat::A2b10g10r10UnormPack32 => 4,
             _ => todo!(),
         }
+    }
+}
+
+impl FromStr for ImageFormat {
+    type Err = Error;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        Self::deserialize(s.into_deserializer())
     }
 }

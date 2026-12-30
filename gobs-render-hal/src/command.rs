@@ -10,7 +10,7 @@ pub enum CommandQueueType {
 }
 
 pub trait CommandBuffer: Send {
-    fn begin(&mut self, frame_number: usize);
+    fn begin(&mut self, frame_number: u64);
     fn end(&mut self);
     fn begin_label(&mut self, label: &str);
     fn end_label(&mut self);

@@ -7,7 +7,7 @@ pub enum GltfConfig {
 impl AsRef<str> for GltfConfig {
     fn as_ref(&self) -> &str {
         match self {
-            GltfConfig::TextureFormat => "config.gltf.texture.format",
+            GltfConfig::TextureFormat => "gltf.texture.format",
         }
     }
 }

@@ -1,8 +1,11 @@
 use std::{collections::HashMap, sync::Arc};
 
 use parking_lot::RwLock;
+use thiserror::Error;
 
 use crate::{ImageFormat, Service, logger};
+
+const CONFIG_SEPARATOR: char = ';';
 
 pub trait ConfigDefault {
     fn register_defaults(config: &GobsConfig);
@@ -15,6 +18,12 @@ pub enum ConfigValue {
     FloatValue(f32),
     BoolValue(bool),
     ImageFormatValue(ImageFormat),
+}
+
+#[derive(Error, Debug)]
+pub enum ConfigError {
+    #[error("config parsing error")]
+    ParseError(String),
 }
 
 #[derive(Clone, Debug, Default)]
@@ -38,6 +47,7 @@ pub trait ConfigWriter {
     fn set_float(&self, key: impl AsRef<str>, value: f32);
     fn set_bool(&self, key: impl AsRef<str>, value: bool);
     fn set_image_format(&self, key: impl AsRef<str>, value: ImageFormat);
+    fn parse_string(&self, values: &str) -> Result<(), ConfigError>;
 }
 
 impl ConfigReader for Config {
@@ -125,6 +135,57 @@ impl Config {
             ConfigValue::ImageFormatValue(value),
         );
     }
+
+    fn parse_config_value(&mut self, key: &str, value: &str) -> Result<(), ConfigError> {
+        match self.values.get_mut(key) {
+            Some(val) => match val {
+                ConfigValue::StringValue(v) => {
+                    *v = value.to_string();
+                    Ok(())
+                }
+                ConfigValue::IntValue(v) => {
+                    *v = value
+                        .parse()
+                        .map_err(|_| ConfigError::ParseError(key.to_string()))?;
+                    Ok(())
+                }
+                ConfigValue::FloatValue(v) => {
+                    *v = value
+                        .parse()
+                        .map_err(|_| ConfigError::ParseError(key.to_string()))?;
+                    Ok(())
+                }
+                ConfigValue::BoolValue(v) => {
+                    *v = value
+                        .parse()
+                        .map_err(|_| ConfigError::ParseError(key.to_string()))?;
+                    Ok(())
+                }
+                ConfigValue::ImageFormatValue(v) => {
+                    *v = value
+                        .parse()
+                        .map_err(|_| ConfigError::ParseError(key.to_string()))?;
+                    Ok(())
+                }
+            },
+            None => {
+                tracing::warn!(target: logger::CONFIG, "Config parameter not found: {}", key);
+                Err(ConfigError::ParseError(key.to_string()))
+            }
+        }
+    }
+
+    pub fn parse_string(&mut self, params: &str) -> Result<(), ConfigError> {
+        for param in params.split(CONFIG_SEPARATOR) {
+            if let Some((key, value)) = param.trim().split_once('=') {
+                self.parse_config_value(key.trim(), value.trim())?;
+            } else {
+                tracing::warn!(target: logger::CONFIG, "Invalid config parameter: {}", param)
+            }
+        }
+
+        Ok(())
+    }
 }
 
 pub type GobsConfig = Arc<RwLock<Config>>;
@@ -179,6 +240,10 @@ impl ConfigWriter for GobsConfig {
     fn set_image_format(&self, key: impl AsRef<str>, value: ImageFormat) {
         self.write().set_image_format(key, value);
     }
+
+    fn parse_string(&self, values: &str) -> Result<(), ConfigError> {
+        self.write().parse_string(values)
+    }
 }
 
 static CONFIG: Service<GobsConfig> = Service::new("Config");
@@ -189,4 +254,31 @@ pub fn config() -> &'static GobsConfig {
 
 pub fn config_service() -> &'static Service<GobsConfig> {
     &CONFIG
+}
+
+#[cfg(test)]
+mod test {
+    use crate::{ConfigReader as _, config::Config};
+
+    #[test]
+    fn test_parse_string() {
+        let mut config = Config::default();
+        config.set_int("a", 0);
+        config.set_bool("b", false);
+
+        assert!(config.parse_string("a = 1; b=true").is_ok());
+
+        assert_eq!(config.get_int("a"), 1);
+        assert!(config.get_bool("b"));
+    }
+
+    #[test]
+    fn test_parse_string_invalid() {
+        let mut config = Config::default();
+        config.set_int("a", 1);
+
+        assert!(config.parse_string("a=x").is_err());
+
+        assert_eq!(config.get_int("a"), 1);
+    }
 }

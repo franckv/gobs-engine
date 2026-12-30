@@ -29,8 +29,8 @@ pub enum BufferType {
 }
 
 pub trait RenderHAL {
-    fn new_frame(&mut self, frame_number: usize);
-    fn frame_id(&self, frame_number: usize) -> usize;
+    fn new_frame(&mut self, frame_number: u64);
+    fn frame_id(&self, frame_number: u64) -> usize;
     fn frames_in_flight(&self) -> usize;
 
     fn as_any(&self) -> &dyn Any;

@@ -44,6 +44,7 @@ where
     height: u32,
     accumulator: f32,
     dt: f32,
+    max_ticks: u32,
 }
 
 impl<R> ApplicationHandler for Application<R>
@@ -155,6 +156,7 @@ where
             height,
             accumulator: 0.,
             dt: 1.,
+            max_ticks: 0,
         }
     }
 
@@ -167,6 +169,13 @@ where
         tracing::info!(target: logger::INIT, "Running with validation layers: {}", validation_enabled);
 
         config_service().init(self.config.clone());
+
+        if let Ok(config_override) = std::env::var("GOBS_CONFIG") {
+            config()
+                .write()
+                .parse_string(&config_override)
+                .expect("Override config from environment");
+        }
 
         // TODO: hide HAL implementation behind feature
         let mut gfx = VulkanHAL::create_hal(&self.title, window, validation_enabled);
@@ -195,9 +204,13 @@ where
         self.renderer = Some(renderer);
         self.ui = Some(ui);
 
-        let tick_rate = config().get_float(GameConfig::TickRate);
+        let config = config().read();
+
+        let tick_rate = config.get_float(GameConfig::TickRate);
         assert!(tick_rate > 0.);
         self.dt = 1. / tick_rate;
+
+        self.max_ticks = config.get_int(GameConfig::MaxTicks);
     }
 
     pub fn with_config<F>(mut self, mut f: F) -> Self
@@ -350,6 +363,11 @@ where
         {
             // tick starts at 1
             context.set_tick(context.tick() + 1);
+
+            if self.max_ticks > 0 && context.tick() > self.max_ticks as u64 {
+                tracing::info!(target: logger::EVENTS, "Max ticks exceeded, stopping");
+                self.close_requested = true;
+            }
 
             for input in self.inputs.drain(..) {
                 context.ui_mut().input(input);

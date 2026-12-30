@@ -25,10 +25,10 @@ pub trait GobsContext {
 
     fn extent(&self) -> ImageExtent2D;
     fn set_extent(&mut self, extent: ImageExtent2D);
-    fn frame_number(&self) -> usize;
-    fn set_frame_number(&mut self, frame_number: usize);
-    fn tick(&self) -> usize;
-    fn set_tick(&mut self, tick: usize);
+    fn frame_number(&self) -> u64;
+    fn set_frame_number(&mut self, frame_number: u64);
+    fn tick(&self) -> u64;
+    fn set_tick(&mut self, tick: u64);
 
     fn new_scene(&self) -> SceneBuilder;
 
@@ -48,8 +48,8 @@ pub struct GameContext {
     app_info: Arc<AppInfo>,
     ui: UIContext,
     extent: ImageExtent2D,
-    frame_number: usize,
-    tick: usize,
+    frame_number: u64,
+    tick: u64,
 }
 
 impl GobsContext for GameContext {
@@ -85,19 +85,19 @@ impl GobsContext for GameContext {
         self.extent = extent;
     }
 
-    fn frame_number(&self) -> usize {
+    fn frame_number(&self) -> u64 {
         self.frame_number
     }
 
-    fn set_frame_number(&mut self, frame_number: usize) {
+    fn set_frame_number(&mut self, frame_number: u64) {
         self.frame_number = frame_number
     }
 
-    fn tick(&self) -> usize {
+    fn tick(&self) -> u64 {
         self.tick
     }
 
-    fn set_tick(&mut self, tick: usize) {
+    fn set_tick(&mut self, tick: u64) {
         self.tick = tick
     }
 

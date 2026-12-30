@@ -45,7 +45,7 @@ pub struct Renderer {
     pub graph: FrameGraph,
     pub gfx: Box<GfxContext>,
     pub frames: Vec<FrameData>,
-    pub frame_number: usize,
+    pub frame_number: u64,
     passes: HashMap<PassId, PassData>,
     fps_timer: FpsTimer,
     caches: RenderCache,
@@ -219,7 +219,7 @@ impl Renderer {
 
         cmd.begin_label(&format!("Frame {}", frame.frame_number));
 
-        if frame.frame_number > frame.frames_in_flight {
+        if frame.frame_number > frame.frames_in_flight as u64 {
             let stats = self.gfx.get_gpu_stats_ms(frame.stats);
             tracing::debug!(target: logger::STATS, "Gpu time={}ms", stats);
         }
@@ -265,7 +265,7 @@ impl Renderer {
         &self.frames[frame_id]
     }
 
-    pub fn frame_number(&self) -> usize {
+    pub fn frame_number(&self) -> u64 {
         self.frame_number
     }
 

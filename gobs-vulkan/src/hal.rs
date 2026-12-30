@@ -78,14 +78,14 @@ pub struct VulkanHAL {
 }
 
 impl RenderHAL for VulkanHAL {
-    fn new_frame(&mut self, frame_number: usize) {
+    fn new_frame(&mut self, frame_number: u64) {
         let frame_id = self.frame_id(frame_number);
         self.bindings.reset(frame_id);
         self.instances.reset(frame_id);
     }
 
-    fn frame_id(&self, frame_number: usize) -> usize {
-        frame_number % self.frames_in_flight
+    fn frame_id(&self, frame_number: u64) -> usize {
+        (frame_number % (self.frames_in_flight as u64)) as usize
     }
 
     fn frames_in_flight(&self) -> usize {

@@ -13,13 +13,13 @@ pub enum RenderHalConfig {
 impl AsRef<str> for RenderHalConfig {
     fn as_ref(&self) -> &str {
         match self {
-            RenderHalConfig::FramesInFlight => "config.render.hal.frames_in_flight",
-            RenderHalConfig::TextureArraySize => "config.render.hal.textures.array_size",
-            RenderHalConfig::MaterialArraySize => "config.render.hal.materials.array_size",
-            RenderHalConfig::MaterialDataSize => "config.render.hal.materials.data_size",
-            RenderHalConfig::InstanceArraySize => "config.render.hal.instances.array_size",
-            RenderHalConfig::InstanceDataSize => "config.render.hal.instances.data_size",
-            RenderHalConfig::SwapchainFormat => "config.render.hal.swapchain.format",
+            RenderHalConfig::FramesInFlight => "render.hal.frames_in_flight",
+            RenderHalConfig::TextureArraySize => "render.hal.textures.array_size",
+            RenderHalConfig::MaterialArraySize => "render.hal.materials.array_size",
+            RenderHalConfig::MaterialDataSize => "render.hal.materials.data_size",
+            RenderHalConfig::InstanceArraySize => "render.hal.instances.array_size",
+            RenderHalConfig::InstanceDataSize => "render.hal.instances.data_size",
+            RenderHalConfig::SwapchainFormat => "render.hal.swapchain.format",
         }
     }
 }
