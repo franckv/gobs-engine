@@ -14,9 +14,12 @@ use gobs_resource::{
     loader::ResourceLoader,
 };
 
-use crate::resources::{
-    Texture, TextureBackendData, TextureDescriptor, TexturePath, TextureProperties,
-    TextureSourceData, texture::types::TextureFormat, upload::ResourceUploader,
+use crate::{
+    cache::ResourceUploader,
+    resources::{
+        Texture, TextureBackendData, TextureDescriptor, TextureFormat, TexturePath,
+        TextureProperties, TextureSourceData,
+    },
 };
 
 pub struct TextureLoader {
@@ -29,6 +32,7 @@ impl ResourceLoader for TextureLoader {
     type ResourceProperties = TextureProperties;
     type ResourceSourceData = TextureSourceData;
     type ResourceBackendData = TextureBackendData;
+    type ResourceDependencies = ();
 
     fn fetch(&self, descriptor: &TextureDescriptor) -> Result<TextureSourceData, ResourceError> {
         tracing::debug!(target: logger::RESOURCES, "Load texture resource {}", descriptor.name);
@@ -48,6 +52,7 @@ impl ResourceLoader for TextureLoader {
         &mut self,
         backend: &mut GfxContext,
         source: TextureSourceData,
+        _dependencies: (),
     ) -> Result<(TextureBackendData, TextureProperties), ResourceError> {
         let staging = self.uploader.begin(backend, source.data.len())?;
 

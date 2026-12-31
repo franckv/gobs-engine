@@ -6,26 +6,23 @@ use gobs_render_hal::{
     BindResource, BindingGroupLayout, BindingGroupType, BufferType, DescriptorType, GfxContext,
     Handle, RenderHAL, UniformData as _,
 };
-use gobs_resource::{ResourceError, ResourceHandle, ResourceManager, ResourceProperties as _};
+use gobs_resource::{ResourceError, ResourceHandle, ResourceManager};
 
 use crate::{
     cache::RenderCache,
     data::{MaterialDataLayout, RenderFlags, SceneDataLayout, TextureDataLayout},
-    resources::{
-        MaterialInstance, MaterialInstanceProperties, MaterialProperties, PipelineProperties,
-        Texture, TextureBackendData,
-    },
+    resources::{MaterialInstance, MaterialProperties, Texture, TextureBackendData},
 };
 
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub(crate) enum MaterialDataBinding {
     None,
     Binded(BindResource),
     Bindless(usize),
 }
 
-#[derive(Clone)]
-pub struct MaterialBinding {
+#[derive(Debug, Clone)]
+pub(crate) struct MaterialBinding {
     material_data_binding: MaterialDataBinding,
     texture_data_layout: TextureDataLayout,
     texture_binding_group_layout: Option<Arc<BindingGroupLayout>>,
@@ -90,18 +87,25 @@ impl MaterialSystem {
 
         let pipeline = Self::get_pipeline(
             hal,
+            cache,
             resource_manager,
             material_instance_handle,
             &mut material_render_flags,
         )?;
 
-        let resource_data = resource_manager.get_data(hal, &material_instance_handle)?;
+        let (material_instance_data, _) = cache
+            .get_material_instance(hal, resource_manager.stores(), material_instance_handle)
+            .loaded()?;
 
-        let material_binding = resource_data.data.material_binding.clone();
-        let material_constant_data = resource_data.properties.material_data.clone();
+        let descriptor = resource_manager
+            .get(material_instance_handle)
+            .ok_or(ResourceError::ResourceNotFound)?;
 
-        let textures = resource_data.properties.textures.clone();
-        let textures_data = Self::resolve_textures(hal, cache, resource_manager, textures)?;
+        let material_binding = material_instance_data.material_binding.clone();
+        let material_constant_data = material_instance_data.material_data.clone();
+
+        let textures_data =
+            Self::resolve_textures(hal, cache, resource_manager, &descriptor.textures)?;
 
         let texture_indexing = material_binding.texture_data_layout.texture_indexing;
 
@@ -158,11 +162,11 @@ impl MaterialSystem {
         hal: &mut GfxContext,
         cache: &mut RenderCache,
         resource_manager: &ResourceManager,
-        textures: Vec<ResourceHandle<Texture>>,
+        textures: &[ResourceHandle<Texture>],
     ) -> Result<Vec<TextureBackendData>, ResourceError> {
         let states = textures
             .iter()
-            .map(|&handle| cache.texture.get(hal, resource_manager.stores(), handle))
+            .map(|&handle| cache.get_texture(hal, resource_manager.stores(), handle))
             .collect::<Vec<_>>();
 
         states
@@ -173,33 +177,32 @@ impl MaterialSystem {
 
     fn get_pipeline(
         hal: &mut GfxContext,
+        cache: &mut RenderCache,
         resource_manager: &mut ResourceManager,
         material_instance_handle: ResourceHandle<MaterialInstance>,
         render_flags: &mut RenderFlags,
     ) -> Result<Handle, ResourceError> {
-        let material_instance = resource_manager.get(&material_instance_handle)?;
-        let material_handle = material_instance.properties.material;
-        let material = resource_manager.get(&material_handle)?;
+        let material_instance = resource_manager
+            .get(material_instance_handle)
+            .ok_or(ResourceError::InvalidData)?;
 
-        if material.properties.blending_enabled {
+        let material_handle = material_instance.material;
+        let material = resource_manager
+            .get(material_handle)
+            .ok_or(ResourceError::InvalidData)?;
+
+        let (material_data, material_properties) = cache
+            .get_material(hal, resource_manager.stores(), material_handle)
+            .loaded()?;
+
+        if material_properties.blending_enabled {
             *render_flags |= RenderFlags::TRANSPARENT;
         } else {
             *render_flags |= RenderFlags::OPAQUE;
         }
 
-        let material_data = resource_manager.get_data(hal, &material_handle)?;
-
-        let pipeline_handle = material_data.data.pipeline;
-
-        let pipeline_data = resource_manager.get_data(hal, &pipeline_handle)?;
-        let pipeline_properties = pipeline_data.properties;
-
-        if let PipelineProperties::Graphics(properties) = pipeline_properties {
-            tracing::trace!(target: logger::RENDER, "Using pipeline {:?}", properties);
-            Ok(pipeline_data.data.pipeline)
-        } else {
-            Err(ResourceError::InvalidData)
-        }
+        tracing::trace!(target: logger::RENDER, "Using pipeline {:?}", material.pipeline);
+        Ok(material_data.pipeline)
     }
 
     fn get_material_textures_binding(
@@ -239,7 +242,8 @@ impl MaterialSystem {
 
     pub(crate) fn get_material_binding(
         hal: &mut dyn RenderHAL,
-        material_instance_properties: &mut MaterialInstanceProperties,
+        name: &str,
+        material_data: &mut Option<MaterialConstantData>,
         material_properties: &MaterialProperties,
     ) -> MaterialBinding {
         let texture_layout = &material_properties.texture_data_layout;
@@ -253,34 +257,29 @@ impl MaterialSystem {
 
                 let prop = MaterialDataPropData::texture_index(texture_prop, index);
 
-                material_instance_properties.add_prop(prop);
+                material_data.get_or_insert_default().add_prop(prop);
             }
         }
 
         debug_assert!(
-            material_instance_properties.material_data.is_some() || material_layout.is_empty(),
+            material_data.is_some() || material_layout.is_empty(),
             "Material instance {} does not contain material data",
-            material_instance_properties.name()
+            name
         );
-
-        let material_data = material_instance_properties.material_data.as_ref();
 
         let material_data_binding = if material_layout.material_indexing {
             material_data
+                .as_ref()
                 .map(|material_data| {
                     Self::upload_material_data(hal, material_layout, material_data)
                 })
                 .map_or(MaterialDataBinding::None, MaterialDataBinding::Bindless)
         } else {
             Self::binding_group(material_properties, BindingGroupType::MaterialData)
-                .zip(material_data)
+                .zip(material_data.as_ref())
                 .map_or(MaterialDataBinding::None, |(layout, data)| {
-                    let material_buffer = Self::create_material_buffer(
-                        hal,
-                        material_instance_properties.name(),
-                        material_layout,
-                        data,
-                    );
+                    let material_buffer =
+                        Self::create_material_buffer(hal, name, material_layout, data);
 
                     MaterialDataBinding::Binded(BindResource::with_resources(
                         layout,
@@ -292,10 +291,7 @@ impl MaterialSystem {
         let texture_binding_group_layout =
             Self::binding_group(material_properties, BindingGroupType::MaterialTextures);
 
-        let scene_layout = material_properties
-            .pipeline_properties
-            .scene_data_layout
-            .clone();
+        let scene_layout = material_properties.scene_data_layout.clone();
 
         MaterialBinding {
             material_data_binding,
@@ -310,7 +306,6 @@ impl MaterialSystem {
         ty: BindingGroupType,
     ) -> Option<Arc<BindingGroupLayout>> {
         props
-            .pipeline_properties
             .binding_groups
             .iter()
             .find(|group| group.binding_group_type == ty)

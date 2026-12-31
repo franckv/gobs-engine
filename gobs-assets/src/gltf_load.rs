@@ -262,12 +262,10 @@ impl GLTFLoader {
                     .with_ty(ty)
                     .with_filters(mag_filter, min_filter);
 
-                    let handle = resource_manager().lock().stores_mut().add(
-                        descriptor,
-                        &name,
-                        ResourceLifetime::Static,
-                        false,
-                    );
+                    let handle =
+                        resource_manager()
+                            .lock()
+                            .add(descriptor, ResourceLifetime::Static, false);
 
                     self.material_manager.add_texture(handle);
                 }

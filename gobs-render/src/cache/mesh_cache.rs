@@ -3,9 +3,12 @@ use gobs_graphics::{AlignMode, MeshGeometry, VertexAttribute, VertexData};
 use gobs_render_hal::{BufferType, GfxContext};
 use gobs_resource::{ResourceError, loader::ResourceLoader};
 
-use crate::resources::{
-    Mesh, MeshBackendData, MeshDescriptor, MeshPath, MeshPrimitiveType, MeshProperties,
-    MeshSourceData, upload::ResourceUploader,
+use crate::{
+    cache::ResourceUploader,
+    resources::{
+        Mesh, MeshBackendData, MeshDescriptor, MeshPath, MeshPrimitiveType, MeshProperties,
+        MeshSourceData,
+    },
 };
 
 pub(crate) struct MeshLoader {
@@ -18,6 +21,7 @@ impl ResourceLoader for MeshLoader {
     type ResourceProperties = MeshProperties;
     type ResourceSourceData = MeshSourceData;
     type ResourceBackendData = MeshBackendData;
+    type ResourceDependencies = ();
 
     fn fetch(&self, descriptor: &MeshDescriptor) -> Result<MeshSourceData, ResourceError> {
         tracing::debug!(target: logger::RESOURCES, "Load mesh resource {}", descriptor.name);
@@ -43,6 +47,7 @@ impl ResourceLoader for MeshLoader {
         &mut self,
         backend: &mut GfxContext,
         source: MeshSourceData,
+        _dependencies: (),
     ) -> Result<(MeshBackendData, MeshProperties), ResourceError> {
         let vertices_size = source.vertices.len();
         let indices_size = std::mem::size_of_val(source.indices.as_slice());

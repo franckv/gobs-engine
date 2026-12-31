@@ -47,18 +47,26 @@ impl<L: ResourceLoader> ResourceCache<L> {
         }
     }
 
-    pub fn get(
+    pub fn get_with<F>(
         &mut self,
         backend: &mut L::Backend,
         stores: &ResourceStores,
         handle: ResourceHandle<L::Resource>,
-    ) -> ResourceState<L::ResourceBackendData, L::ResourceProperties> {
+        resolve: F,
+    ) -> ResourceState<L::ResourceBackendData, L::ResourceProperties>
+    where
+        F: FnOnce(
+            &mut L::Backend,
+            &<L::Resource as ResourceType>::ResourceDescriptor,
+        ) -> Result<L::ResourceDependencies, ResourceError>,
+    {
         if let Some((descriptor, version)) = stores.get(handle) {
             match self.entries.entry(handle) {
                 Entry::Occupied(mut e) => {
                     let entry = e.get_mut();
                     if entry.version != version {
-                        let state = Self::fetch_and_load(&mut self.loader, backend, descriptor);
+                        let state =
+                            Self::fetch_and_load(&mut self.loader, backend, descriptor, resolve);
 
                         let old_state = std::mem::replace(&mut entry.state, state.clone());
                         entry.version = version;
@@ -72,7 +80,8 @@ impl<L: ResourceLoader> ResourceCache<L> {
                     }
                 }
                 Entry::Vacant(e) => {
-                    let state = Self::fetch_and_load(&mut self.loader, backend, descriptor);
+                    let state =
+                        Self::fetch_and_load(&mut self.loader, backend, descriptor, resolve);
 
                     e.insert(ResourceCacheEntry {
                         state: state.clone(),
@@ -94,15 +103,24 @@ impl<L: ResourceLoader> ResourceCache<L> {
         }
     }
 
-    fn fetch_and_load(
+    fn fetch_and_load<F>(
         loader: &mut L,
         backend: &mut L::Backend,
         descriptor: &<L::Resource as ResourceType>::ResourceDescriptor,
-    ) -> ResourceState<L::ResourceBackendData, L::ResourceProperties> {
-        match loader
-            .fetch(descriptor)
-            .and_then(|source| loader.upload(backend, source))
-        {
+        resolve: F,
+    ) -> ResourceState<L::ResourceBackendData, L::ResourceProperties>
+    where
+        F: FnOnce(
+            &mut L::Backend,
+            &<L::Resource as ResourceType>::ResourceDescriptor,
+        ) -> Result<L::ResourceDependencies, ResourceError>,
+    {
+        let result = resolve(backend, descriptor).and_then(|deps| {
+            let source = loader.fetch(descriptor)?;
+            loader.upload(backend, source, deps)
+        });
+
+        match result {
             Ok((data, properties)) => ResourceState::Loaded { data, properties },
             Err(err) => {
                 tracing::warn!(target: logger::RESOURCES, "Resource loading failed: {:?}", err);
@@ -156,13 +174,24 @@ impl<L: ResourceLoader> ResourceCache<L> {
     }
 }
 
+impl<L: ResourceLoader<ResourceDependencies = ()>> ResourceCache<L> {
+    pub fn get(
+        &mut self,
+        backend: &mut L::Backend,
+        stores: &ResourceStores,
+        handle: ResourceHandle<L::Resource>,
+    ) -> ResourceState<L::ResourceBackendData, L::ResourceProperties> {
+        self.get_with(backend, stores, handle, |_, _| Ok(()))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use crate::{
         ResourceError, ResourceHandle, ResourceLifetime,
         cache::{ResourceCache, ResourceState},
         loader::ResourceLoader,
-        store::{ResourceStores, ResourceType},
+        store::{ResourceDescriptor, ResourceStores, ResourceType},
     };
 
     const FRAMES_IN_FLIGHT: usize = 2;
@@ -172,8 +201,15 @@ mod tests {
 
     #[derive(Clone)]
     struct TestDescriptor {
+        name: String,
         value: u32,
         fail: bool,
+    }
+
+    impl ResourceDescriptor for TestDescriptor {
+        fn name(&self) -> &str {
+            &self.name
+        }
     }
 
     impl ResourceType for TestResource {
@@ -195,6 +231,7 @@ mod tests {
         type ResourceProperties = u32;
         type ResourceSourceData = TestDescriptor;
         type ResourceBackendData = u32;
+        type ResourceDependencies = ();
 
         fn fetch(&self, descriptor: &TestDescriptor) -> Result<TestDescriptor, ResourceError> {
             Ok(descriptor.clone())
@@ -204,6 +241,7 @@ mod tests {
             &mut self,
             backend: &mut TestBackend,
             source: TestDescriptor,
+            _dependencies: (),
         ) -> Result<(u32, u32), ResourceError> {
             backend.uploads += 1;
 
@@ -238,10 +276,9 @@ mod tests {
             }
         }
 
-        fn add(&mut self, value: u32, fail: bool) -> ResourceHandle<TestResource> {
+        fn add(&mut self, name: String, value: u32, fail: bool) -> ResourceHandle<TestResource> {
             self.stores.add(
-                TestDescriptor { value, fail },
-                "test",
+                TestDescriptor { name, value, fail },
                 ResourceLifetime::Static,
                 false,
             )
@@ -266,7 +303,7 @@ mod tests {
     #[test]
     fn test_load_once() {
         let mut f = Fixture::new(FRAMES_IN_FLIGHT);
-        let handle = f.add(10, false);
+        let handle = f.add("test".to_string(), 10, false);
 
         assert_eq!(f.get(handle), Some((1, 10)));
         assert_eq!(f.get(handle), Some((1, 10)));
@@ -276,7 +313,7 @@ mod tests {
     #[test]
     fn test_reload_on_modify() {
         let mut f = Fixture::new(FRAMES_IN_FLIGHT);
-        let handle = f.add(10, false);
+        let handle = f.add("test".to_string(), 10, false);
         f.get(handle);
 
         f.stores.modify(handle, |d| d.value = 20);
@@ -289,7 +326,7 @@ mod tests {
     #[test]
     fn test_failed_retry_only_on_modify() {
         let mut f = Fixture::new(FRAMES_IN_FLIGHT);
-        let handle = f.add(10, true);
+        let handle = f.add("test".to_string(), 10, true);
 
         assert_eq!(f.get(handle), None);
         assert_eq!(f.get(handle), None);
@@ -305,7 +342,7 @@ mod tests {
     #[test]
     fn test_missing_descriptor() {
         let mut f = Fixture::new(FRAMES_IN_FLIGHT);
-        let handle = f.add(10, false);
+        let handle = f.add("test".to_string(), 10, false);
         f.get(handle);
 
         f.stores.remove(handle);
@@ -318,9 +355,9 @@ mod tests {
     #[test]
     fn test_deferred_release() {
         let mut f = Fixture::new(FRAMES_IN_FLIGHT);
-        let a = f.add(1, false);
-        let b = f.add(2, false);
-        let c = f.add(3, false);
+        let a = f.add("test".to_string(), 1, false);
+        let b = f.add("test".to_string(), 2, false);
+        let c = f.add("test".to_string(), 3, false);
         f.get(a);
         f.get(b);
         f.get(c);
@@ -341,7 +378,7 @@ mod tests {
     #[test]
     fn test_clear_deferred() {
         let mut f = Fixture::new(FRAMES_IN_FLIGHT);
-        let handle = f.add(10, false);
+        let handle = f.add("test".to_string(), 10, false);
         f.get(handle);
 
         f.cache.clear(&mut f.backend, false);
@@ -355,8 +392,8 @@ mod tests {
     #[test]
     fn test_clear_immediate() {
         let mut f = Fixture::new(FRAMES_IN_FLIGHT);
-        let a = f.add(1, false);
-        let b = f.add(2, false);
+        let a = f.add("test".to_string(), 1, false);
+        let b = f.add("test".to_string(), 2, false);
         f.get(a);
         f.get(b);
         f.stores.modify(a, |d| d.value = 3);
@@ -381,7 +418,7 @@ mod tests {
     #[test]
     fn test_zero_frames_in_flight() {
         let mut f = Fixture::new(0);
-        let handle = f.add(10, false);
+        let handle = f.add("test".to_string(), 10, false);
         f.get(handle);
 
         f.cache.remove(handle);

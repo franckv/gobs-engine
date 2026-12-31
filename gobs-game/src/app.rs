@@ -15,9 +15,8 @@ use gobs_core::{
 };
 use gobs_egui::{UIContext, UIRenderer};
 use gobs_render::{
-    GfxContext, Material, MaterialInstance, MaterialInstanceLoader, MaterialLoader, Pipeline,
-    PipelineLoader, RenderBuilder, RenderConfig, RenderError, RenderHalConfig, RenderType,
-    Renderer, Snapshot, SnapshotDelta,
+    GfxContext, RenderBuilder, RenderConfig, RenderError, RenderHalConfig, RenderType, Renderer,
+    Snapshot, SnapshotDelta,
 };
 use gobs_resource::{SharedResourceManager, resource_manager, resource_manager_service};
 use gobs_vulkan::hal::VulkanHAL;
@@ -178,9 +177,9 @@ where
         }
 
         // TODO: hide HAL implementation behind feature
-        let mut gfx = VulkanHAL::create_hal(&self.title, window, validation_enabled);
+        let gfx = VulkanHAL::create_hal(&self.title, window, validation_enabled);
 
-        let resource_manager = Self::build_resource_manager(gfx.as_mut());
+        let resource_manager = SharedResourceManager::new(gfx.frames_in_flight());
         resource_manager_service().init(resource_manager);
 
         let ui = UIRenderer::new(gfx.get_extent()).expect("Build ui renderer");
@@ -222,26 +221,6 @@ where
         self
     }
 
-    fn build_resource_manager(gfx: &mut GfxContext) -> SharedResourceManager {
-        let resource_manager = SharedResourceManager::new(gfx.frames_in_flight());
-
-        {
-            let mut resource_manager = resource_manager.lock();
-
-            let pipeline_loader = PipelineLoader::new();
-            resource_manager.register_resource::<Pipeline, GfxContext>(pipeline_loader);
-
-            let material_loader = MaterialLoader::new();
-            resource_manager.register_resource::<Material, GfxContext>(material_loader);
-
-            let material_instance_loader = MaterialInstanceLoader::new();
-            resource_manager
-                .register_resource::<MaterialInstance, GfxContext>(material_instance_loader);
-        }
-
-        resource_manager
-    }
-
     pub fn default_config() -> GobsConfig {
         let config = GobsConfig::default();
         config.register::<RenderConfig>();
@@ -266,11 +245,7 @@ where
         {
             let mut resource_manager = resource_manager().lock();
 
-            resource_manager.update::<Pipeline, GfxContext>(renderer.gfx.as_mut());
-            resource_manager.update::<Material, GfxContext>(renderer.gfx.as_mut());
-            resource_manager.update::<MaterialInstance, GfxContext>(renderer.gfx.as_mut());
-
-            resource_manager.stores_mut().update();
+            resource_manager.update();
         }
 
         renderer.update(delta);

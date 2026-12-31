@@ -23,6 +23,35 @@ impl MaterialConstantData {
             TextureDataProp::Specular => self.specular_index,
         }
     }
+
+    pub fn add_prop(&mut self, prop: MaterialDataPropData) {
+        match prop {
+            MaterialDataPropData::DiffuseColor(color) => {
+                self.diffuse_color = color;
+            }
+            MaterialDataPropData::EmissionColor(color) => {
+                self.emission_color = color;
+            }
+            MaterialDataPropData::SpecularColor(color) => {
+                self.specular_color = color;
+            }
+            MaterialDataPropData::SpecularPower(power) => {
+                self.specular_power = power;
+            }
+            MaterialDataPropData::DiffuseIndex(index) => {
+                self.diffuse_index = index;
+            }
+            MaterialDataPropData::NormalIndex(index) => {
+                self.normal_index = index;
+            }
+            MaterialDataPropData::EmissionIndex(index) => {
+                self.emission_index = index;
+            }
+            MaterialDataPropData::SpecularIndex(index) => {
+                self.specular_index = index;
+            }
+        }
+    }
 }
 
 // TODO: Opacity, Glossiness, ...

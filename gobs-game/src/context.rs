@@ -128,24 +128,24 @@ impl GobsContext for GameContext {
     ) {
         let mut resource_manager = resource_manager().lock();
 
-        if let Ok(material) = resource_manager.get(&material_handle) {
+        if let Some(material) = resource_manager.get(material_handle) {
             if delete_textures {
-                let textures = material.properties.textures.clone();
+                let textures = material.textures.clone();
 
                 for texture in textures {
-                    resource_manager.stores_mut().remove(texture);
+                    resource_manager.remove(texture);
                 }
             }
-            resource_manager.schedule_removal(&material_handle);
+            resource_manager.remove(material_handle);
         }
     }
 
     fn free_mesh(&mut self, mesh: ResourceHandle<Mesh>) {
-        resource_manager().lock().stores_mut().remove(mesh);
+        resource_manager().lock().remove(mesh);
     }
 
     fn free_texture(&mut self, texture: ResourceHandle<Texture>) {
-        resource_manager().lock().stores_mut().remove(texture);
+        resource_manager().lock().remove(texture);
     }
 
     async fn load_material(&mut self, filename: &str) -> Result<(), ResourceError> {

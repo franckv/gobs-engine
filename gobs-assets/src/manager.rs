@@ -1,7 +1,7 @@
 use gobs_core::{Color, logger};
 use gobs_graphics::MaterialDataPropData;
 use gobs_render::{
-    BlendMode, Material, MaterialInstance, MaterialInstanceProperties, MaterialsConfig, Texture,
+    BlendMode, Material, MaterialInstance, MaterialInstanceDescriptor, MaterialsConfig, Texture,
     TextureDescriptor,
 };
 use gobs_resource::{
@@ -17,9 +17,8 @@ pub struct TextureManager {
 
 impl TextureManager {
     pub fn new(resource_manager: &mut ResourceManager) -> Self {
-        let default_texture = resource_manager.stores_mut().add(
+        let default_texture = resource_manager.add(
             TextureDescriptor::default(),
-            "default texture",
             ResourceLifetime::Static,
             false,
         );
@@ -79,7 +78,7 @@ impl MaterialManager {
         let texture_manager = TextureManager::new(resource_manager);
 
         let default_material_instance = resource_manager.add::<MaterialInstance>(
-            MaterialInstanceProperties::new("default", texture)
+            MaterialInstanceDescriptor::new("default", texture)
                 .prop(MaterialDataPropData::DiffuseColor(Color::WHITE.into()))
                 .textures(&[texture_manager.default_texture]),
             ResourceLifetime::Static,
@@ -121,14 +120,14 @@ impl MaterialManager {
 
         let material_instance = match alpha {
             BlendMode::Alpha => resource_manager.add::<MaterialInstance>(
-                MaterialInstanceProperties::new(name, self.transparent_texture)
+                MaterialInstanceDescriptor::new(name, self.transparent_texture)
                     .prop(MaterialDataPropData::DiffuseColor(color.into()))
                     .textures(&[texture]),
                 ResourceLifetime::Static,
                 false,
             ),
             _ => resource_manager.add::<MaterialInstance>(
-                MaterialInstanceProperties::new(name, self.texture)
+                MaterialInstanceDescriptor::new(name, self.texture)
                     .prop(MaterialDataPropData::DiffuseColor(color.into()))
                     .textures(&[texture]),
                 ResourceLifetime::Static,
@@ -154,14 +153,14 @@ impl MaterialManager {
 
         let material_instance = match alpha {
             BlendMode::Alpha => resource_manager.add::<MaterialInstance>(
-                MaterialInstanceProperties::new(name, self.transparent_texture_normal)
+                MaterialInstanceDescriptor::new(name, self.transparent_texture_normal)
                     .prop(MaterialDataPropData::DiffuseColor(color.into()))
                     .textures(&[diffuse, normal]),
                 ResourceLifetime::Static,
                 false,
             ),
             _ => resource_manager.add::<MaterialInstance>(
-                MaterialInstanceProperties::new(name, self.texture_normal)
+                MaterialInstanceDescriptor::new(name, self.texture_normal)
                     .prop(MaterialDataPropData::DiffuseColor(color.into()))
                     .textures(&[diffuse, normal]),
                 ResourceLifetime::Static,
@@ -185,7 +184,7 @@ impl MaterialManager {
         };
 
         let material_instance = resource_manager.add::<MaterialInstance>(
-            MaterialInstanceProperties::new("color", material)
+            MaterialInstanceDescriptor::new("color", material)
                 .prop(MaterialDataPropData::DiffuseColor(color.into())),
             ResourceLifetime::Static,
             false,

@@ -7,8 +7,11 @@ use glam::Vec3;
 use gobs::{
     core::{Transform, logger},
     game::{AppInfo, GobsContext},
-    render::{Material, MaterialInstance, Mesh, Pipeline, Renderer, Texture, TextureLoader},
-    resource::{ResourceHandle, ResourceProperties, ResourceType, resource_manager, store},
+    render::{Material, MaterialInstance, Mesh, Renderer, Texture, TextureLoader},
+    resource::{
+        ResourceHandle, resource_manager,
+        store::{self, ResourceDescriptor as _},
+    },
     scene::{
         components::{NodeId, NodeValue},
         graph::{node::Node, scenegraph::SceneGraph},
@@ -138,12 +141,8 @@ where
                         })
                         .body(|mut body| {
                             self.show_resource::<Texture>(&mut body, "Textures");
-                            self.show_resource2::<Pipeline>(&mut body, "Pipelines");
-                            self.show_resource2::<Material>(&mut body, "Materials");
-                            self.show_resource2::<MaterialInstance>(
-                                &mut body,
-                                "Material instances",
-                            );
+                            self.show_resource::<Material>(&mut body, "Materials");
+                            self.show_resource::<MaterialInstance>(&mut body, "Material instances");
                             self.show_resource::<Mesh>(&mut body, "Meshes");
                         });
                 });
@@ -166,30 +165,6 @@ where
                 });
                 row.col(|ui| {
                     ui.label(format!("{:?}", resource.name));
-                });
-                row.col(|ui| {
-                    ui.label(format!("{:?}", resource.handle.id));
-                });
-                row.col(|ui| {
-                    ui.label(format!("{:?}", resource.lifetime));
-                });
-                row.col(|ui| {
-                    ui.label(format!("{:?}", resource.life));
-                });
-            });
-        }
-    }
-
-    fn show_resource2<R: ResourceType + 'static>(&mut self, body: &mut TableBody, label: &str) {
-        let resource_manager = resource_manager().lock();
-
-        for resource in resource_manager.values::<R>() {
-            body.row(10., |mut row| {
-                row.col(|ui| {
-                    ui.label(format!("{:?}", label));
-                });
-                row.col(|ui| {
-                    ui.label(format!("{:?}", resource.properties.name()));
                 });
                 row.col(|ui| {
                     ui.label(format!("{:?}", resource.handle.id));
@@ -555,13 +530,11 @@ where
         let (_, material) = &self.selected_mesh;
         if let Some(material) = material {
             let mat_instance_props = &resource_manager
-                .get(material)
-                .expect("Material instance not registered")
-                .properties;
+                .get(*material)
+                .expect("Material instance not registered");
             let mat_props = &resource_manager
-                .get(&mat_instance_props.material)
-                .expect("Material not registered")
-                .properties;
+                .get(mat_instance_props.material)
+                .expect("Material not registered");
 
             egui::CollapsingHeader::new("Material")
                 .default_open(true)

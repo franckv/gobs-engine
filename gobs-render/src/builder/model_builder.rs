@@ -5,7 +5,7 @@ use gobs_resource::{ResourceHandle, resource_manager};
 
 use crate::{
     Mesh, Model, ModelId,
-    resources::{Material, MaterialInstance, MeshPath},
+    resources::{MaterialInstance, MeshPath},
 };
 
 pub struct RenderModelBuilder<'a> {
@@ -30,11 +30,7 @@ impl<'a> RenderModelBuilder<'a> {
         {
             let resource_manager = resource_manager().lock();
 
-            let mesh_properties = &resource_manager
-                .stores()
-                .get(mesh)
-                .expect("Mesh not registered")
-                .0;
+            let mesh_properties = resource_manager.get(mesh).expect("Mesh not registered");
 
             match &mesh_properties.path {
                 MeshPath::Mesh(geometry) => {
@@ -60,11 +56,7 @@ impl<'a> RenderModelBuilder<'a> {
             if let Some((mesh, material_instance)) = self.meshes.last_mut() {
                 *material_instance = Some(material);
 
-                let mesh_descriptor = &resource_manager
-                    .stores()
-                    .get(*mesh)
-                    .expect("Mesh not registered")
-                    .0;
+                let mesh_descriptor = resource_manager.get(*mesh).expect("Mesh not registered");
                 debug_assert_eq!(mesh_descriptor.vertex_attributes, vertex_attributes);
             } else {
                 panic!("Missing mesh in model");
@@ -89,12 +81,12 @@ impl<'a> RenderModelBuilder<'a> {
         let resource_manager = resource_manager().lock();
 
         let material_instance = resource_manager
-            .get::<MaterialInstance>(&material_instance)
+            .get(material_instance)
             .expect("Material instance not registered");
         let material = resource_manager
-            .get::<Material>(&material_instance.properties.material)
+            .get(material_instance.material)
             .expect("Material not registered");
 
-        material.properties.pipeline_properties.vertex_attributes
+        material.pipeline.vertex_attributes
     }
 }

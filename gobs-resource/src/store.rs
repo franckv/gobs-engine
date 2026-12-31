@@ -10,8 +10,12 @@ use gobs_core::logger;
 
 use crate::{ResourceHandle, ResourceLifetime, manager::ResourceId};
 
+pub trait ResourceDescriptor: Clone + Sync + Send {
+    fn name(&self) -> &str;
+}
+
 pub trait ResourceType: Copy + Debug + 'static {
-    type ResourceDescriptor: Clone + Sync + Send;
+    type ResourceDescriptor: ResourceDescriptor;
 }
 
 trait AnyStore: Any + Send {
@@ -48,12 +52,13 @@ impl<R: ResourceType> ResourceStore<R> {
     fn add(
         &mut self,
         descriptor: R::ResourceDescriptor,
-        name: &str,
         lifetime: ResourceLifetime,
         tag: bool,
     ) -> ResourceHandle<R> {
+        let name = descriptor.name().to_string();
+
         let key = self.entries.insert(Entry::<R> {
-            name: name.to_string(),
+            name: name.clone(),
             descriptor,
             version: 0,
             lifetime,
@@ -63,7 +68,7 @@ impl<R: ResourceType> ResourceStore<R> {
         let handle = ResourceHandle::new(key);
 
         if tag {
-            if self.labels.contains_key(name) {
+            if self.labels.contains_key(&name) {
                 tracing::warn!(target: logger::RESOURCES, "Duplicate resource label: {}", name);
             } else {
                 self.labels.insert(name.to_string(), key);
@@ -197,13 +202,12 @@ impl ResourceStores {
     pub fn add<R: ResourceType>(
         &mut self,
         descriptor: R::ResourceDescriptor,
-        name: &str,
         lifetime: ResourceLifetime,
         tag: bool,
     ) -> ResourceHandle<R> {
         let store = self.store_mut();
 
-        store.add(descriptor, name, lifetime, tag)
+        store.add(descriptor, lifetime, tag)
     }
 
     pub fn get<R: ResourceType>(
@@ -242,8 +246,13 @@ impl ResourceStores {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::HashMap;
+
+    use gobs_core::{logger, utils::timer::Timer};
+    use slotmap::SlotMap;
+
     use super::{ResourceStores, ResourceType};
-    use crate::{ResourceHandle, ResourceLifetime};
+    use crate::{ResourceHandle, ResourceLifetime, store::ResourceDescriptor};
 
     #[derive(Clone, Copy, Debug)]
     struct ResourceA;
@@ -252,10 +261,22 @@ mod tests {
     struct ResourceB;
 
     #[derive(Clone, Debug, PartialEq)]
-    struct DescriptorA(u32);
+    struct DescriptorA(&'static str, u32);
+
+    impl ResourceDescriptor for DescriptorA {
+        fn name(&self) -> &str {
+            self.0
+        }
+    }
 
     #[derive(Clone, Debug, PartialEq)]
     struct DescriptorB(&'static str);
+
+    impl ResourceDescriptor for DescriptorB {
+        fn name(&self) -> &str {
+            self.0
+        }
+    }
 
     impl ResourceType for ResourceA {
         type ResourceDescriptor = DescriptorA;
@@ -278,9 +299,9 @@ mod tests {
     fn test_add() {
         let mut stores = ResourceStores::new(FRAMES_IN_FLIGHT);
 
-        let handle = stores.add::<ResourceA>(DescriptorA(1), "a", ResourceLifetime::Static, false);
+        let handle = stores.add::<ResourceA>(DescriptorA("a", 1), ResourceLifetime::Static, false);
 
-        assert_eq!(stores.get(handle), Some((&DescriptorA(1), 0)));
+        assert_eq!(stores.get(handle), Some((&DescriptorA("a", 1), 0)));
     }
 
     #[test]
@@ -288,8 +309,8 @@ mod tests {
         let mut stores = ResourceStores::new(FRAMES_IN_FLIGHT);
 
         let tagged =
-            stores.add::<ResourceA>(DescriptorA(1), "tagged", ResourceLifetime::Static, true);
-        stores.add::<ResourceA>(DescriptorA(2), "untagged", ResourceLifetime::Static, false);
+            stores.add::<ResourceA>(DescriptorA("tagged", 1), ResourceLifetime::Static, true);
+        stores.add::<ResourceA>(DescriptorA("untagged", 2), ResourceLifetime::Static, false);
 
         assert_eq!(stores.get_by_name::<ResourceA>("tagged"), Some(tagged));
         assert_eq!(stores.get_by_name::<ResourceA>("untagged"), None);
@@ -301,21 +322,21 @@ mod tests {
         let mut stores = ResourceStores::new(FRAMES_IN_FLIGHT);
 
         let first =
-            stores.add::<ResourceA>(DescriptorA(1), "same", ResourceLifetime::Static, false);
+            stores.add::<ResourceA>(DescriptorA("same", 1), ResourceLifetime::Static, false);
         let second =
-            stores.add::<ResourceA>(DescriptorA(2), "same", ResourceLifetime::Static, false);
+            stores.add::<ResourceA>(DescriptorA("same", 2), ResourceLifetime::Static, false);
 
         assert_ne!(first, second);
-        assert_eq!(stores.get(first), Some((&DescriptorA(1), 0)));
-        assert_eq!(stores.get(second), Some((&DescriptorA(2), 0)));
+        assert_eq!(stores.get(first), Some((&DescriptorA("same", 1), 0)));
+        assert_eq!(stores.get(second), Some((&DescriptorA("same", 2), 0)));
     }
 
     #[test]
     fn test_duplicate_label() {
         let mut stores = ResourceStores::new(FRAMES_IN_FLIGHT);
 
-        let first = stores.add::<ResourceA>(DescriptorA(1), "dup", ResourceLifetime::Static, true);
-        let second = stores.add::<ResourceA>(DescriptorA(2), "dup", ResourceLifetime::Static, true);
+        let first = stores.add::<ResourceA>(DescriptorA("dup", 1), ResourceLifetime::Static, true);
+        let second = stores.add::<ResourceA>(DescriptorA("dup", 2), ResourceLifetime::Static, true);
 
         assert_eq!(stores.get_by_name::<ResourceA>("dup"), Some(first));
 
@@ -330,7 +351,7 @@ mod tests {
     fn test_remove() {
         let mut stores = ResourceStores::new(FRAMES_IN_FLIGHT);
 
-        let handle = stores.add::<ResourceA>(DescriptorA(1), "a", ResourceLifetime::Static, true);
+        let handle = stores.add::<ResourceA>(DescriptorA("a", 1), ResourceLifetime::Static, true);
 
         stores.remove(handle);
         assert_eq!(stores.get(handle), None);
@@ -345,11 +366,11 @@ mod tests {
     fn test_modify() {
         let mut stores = ResourceStores::new(FRAMES_IN_FLIGHT);
 
-        let handle = stores.add::<ResourceA>(DescriptorA(1), "a", ResourceLifetime::Static, false);
+        let handle = stores.add::<ResourceA>(DescriptorA("a", 1), ResourceLifetime::Static, false);
 
-        stores.modify(handle, |desc| desc.0 = 42);
+        stores.modify(handle, |desc| desc.1 = 42);
 
-        assert_eq!(stores.get(handle), Some((&DescriptorA(42), 1)));
+        assert_eq!(stores.get(handle), Some((&DescriptorA("a", 42), 1)));
     }
 
     #[test]
@@ -357,13 +378,12 @@ mod tests {
         let mut stores = ResourceStores::new(FRAMES_IN_FLIGHT);
 
         let transient = stores.add::<ResourceA>(
-            DescriptorA(1),
-            "transient",
+            DescriptorA("transient", 1),
             ResourceLifetime::Transient,
             false,
         );
         let fixed =
-            stores.add::<ResourceA>(DescriptorA(2), "static", ResourceLifetime::Static, false);
+            stores.add::<ResourceA>(DescriptorA("static", 2), ResourceLifetime::Static, false);
 
         for _ in 0..FRAMES_IN_FLIGHT {
             stores.update();
@@ -378,15 +398,15 @@ mod tests {
         for _ in 0..10 {
             stores.update();
         }
-        assert_eq!(stores.get(fixed), Some((&DescriptorA(2), 0)));
+        assert_eq!(stores.get(fixed), Some((&DescriptorA("static", 2), 0)));
     }
 
     #[test]
     fn test_update() {
         let mut stores = ResourceStores::new(FRAMES_IN_FLIGHT);
 
-        let a = stores.add::<ResourceA>(DescriptorA(1), "a", ResourceLifetime::Transient, false);
-        let b = stores.add::<ResourceB>(DescriptorB("b"), "b", ResourceLifetime::Transient, false);
+        let a = stores.add::<ResourceA>(DescriptorA("a", 1), ResourceLifetime::Transient, false);
+        let b = stores.add::<ResourceB>(DescriptorB("b"), ResourceLifetime::Transient, false);
 
         for _ in 0..=FRAMES_IN_FLIGHT {
             stores.update();
@@ -400,11 +420,67 @@ mod tests {
     fn test_invalid_handle_type() {
         let mut stores = ResourceStores::new(FRAMES_IN_FLIGHT);
 
-        let a = stores.add::<ResourceA>(DescriptorA(1), "a", ResourceLifetime::Static, true);
+        let a = stores.add::<ResourceA>(DescriptorA("a", 1), ResourceLifetime::Static, true);
         let b = ResourceHandle::<ResourceB>::new(a.id);
 
         assert_eq!(stores.get(b), None);
         assert_eq!(stores.get_by_name::<ResourceB>("a"), None);
         assert!(stores.store::<ResourceB>().is_none());
+    }
+
+    #[test]
+    fn bench_insert() {
+        let mut stores = ResourceStores::new(FRAMES_IN_FLIGHT);
+
+        let mut timer = Timer::new();
+
+        let mut keys = vec![];
+        for _ in 0..10000 {
+            keys.push(stores.add::<ResourceA>(
+                DescriptorA("a", 1),
+                ResourceLifetime::Static,
+                false,
+            ));
+        }
+        tracing::debug!(target: logger::PROFILE, "insert resource: {}", 1000. * timer.delta());
+
+        for handle in keys {
+            let _d = stores.get(handle);
+        }
+        tracing::debug!(target: logger::PROFILE, "get resource: {}", 1000. * timer.delta());
+
+        let mut h = HashMap::new();
+        for i in 0..10000 {
+            h.insert(i, i);
+        }
+        tracing::debug!(target: logger::PROFILE, "insert hashmap: {}", 1000. * timer.delta());
+
+        for i in 0..10000 {
+            let _v = h.get(&i);
+        }
+        tracing::debug!(target: logger::PROFILE, "get hashmap: {}", 1000. * timer.delta());
+
+        let mut v = Vec::new();
+        for i in 0..10000 {
+            v.push(i);
+        }
+        tracing::debug!(target: logger::PROFILE, "insert vec: {}", 1000. * timer.delta());
+
+        for key in &v {
+            let _d = v.get(*key);
+        }
+        tracing::debug!(target: logger::PROFILE, "get vec: {}", 1000. * timer.delta());
+
+        let mut keys = vec![];
+        let mut m = SlotMap::new();
+        for i in 0..10000 {
+            keys.push(m.insert(i));
+        }
+        tracing::debug!(target: logger::PROFILE, "insert slotmap: {}", 1000. * timer.delta());
+
+        for key in &keys {
+            let _d = m.get(*key);
+        }
+        tracing::debug!(target: logger::PROFILE, "get slotmap: {}", 1000. * timer.delta());
     }
 }

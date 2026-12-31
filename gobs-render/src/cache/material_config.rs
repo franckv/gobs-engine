@@ -15,7 +15,7 @@ use gobs_resource::{
 
 use crate::{
     data::{SceneDataLayout, SceneDataProp},
-    resources::{Material, MaterialProperties},
+    resources::{Material, MaterialDescriptor},
 };
 
 #[derive(Debug, Deserialize)]
@@ -138,7 +138,7 @@ impl MaterialsConfig {
             let material_indexing =
                 material.material_indexing && !material.material_layout.is_empty();
 
-            let mut props = MaterialProperties::new(
+            let mut props = MaterialDescriptor::new(
                 name,
                 &material.vertex_shader,
                 &material.vertex_entry,

@@ -226,12 +226,9 @@ mod tests {
     use gobs_resource::{SharedResourceManager, resource_manager_service};
     use gobs_vulkan::hal::VulkanHAL;
 
-    use crate::{
-        cache::PipelineCache,
-        resources::{
-            PipelinesConfig,
-            pipeline::pipeline_config::{AttachmentFormat, DepthConfig, GraphicsPipelineConfig},
-        },
+    use crate::cache::{
+        PipelineCache,
+        pipeline_config::{AttachmentFormat, DepthConfig, GraphicsPipelineConfig, PipelinesConfig},
     };
 
     fn setup() {
@@ -256,7 +253,7 @@ mod tests {
         let resource_manager = SharedResourceManager::new(ctx.frames_in_flight());
         resource_manager_service().init_local(resource_manager);
 
-        let data = include_str!("../../../../examples/resources/pipelines.ron");
+        let data = include_str!("../../../examples/resources/pipelines.ron");
 
         let mut cache = PipelineCache::new();
 
@@ -277,7 +274,7 @@ mod tests {
         let resource_manager = SharedResourceManager::new(ctx.frames_in_flight());
         resource_manager_service().init_local(resource_manager);
 
-        let data = include_str!("../../../../examples/resources/pipelines.ron");
+        let data = include_str!("../../../examples/resources/pipelines.ron");
 
         let mut cache = PipelineCache::new();
 

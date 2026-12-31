@@ -29,14 +29,14 @@ pub use builder::{
     RenderBuilder, RenderMaterialBuilder, RenderMeshBuilder, RenderModelBuilder,
     RenderTextureBuilder, RenderType,
 };
+pub use cache::{MaterialsConfig, TextureLoader};
 pub use config::RenderConfig;
 pub use data::RenderFlags;
 pub use model::{Model, ModelId};
 pub use renderable::Renderable;
 pub use renderer::Renderer;
 pub use resources::{
-    Material, MaterialInstance, MaterialInstanceLoader, MaterialInstanceProperties, MaterialLoader,
-    MaterialsConfig, Mesh, Pipeline, PipelineLoader, Texture, TextureDescriptor, TextureLoader,
+    Material, MaterialInstance, MaterialInstanceDescriptor, Mesh, Texture, TextureDescriptor,
     TextureType,
 };
 pub use snapshot::{Snapshot, SnapshotDelta};

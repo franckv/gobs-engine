@@ -5,13 +5,7 @@ mod tests {
     use gobs_resource::{SharedResourceManager, resource_manager_service};
     use gobs_vulkan::hal::VulkanHAL;
 
-    use crate::{
-        RenderConfig,
-        resources::{
-            Material, MaterialInstance, MaterialInstanceLoader, MaterialLoader, Pipeline,
-            PipelineLoader,
-        },
-    };
+    use crate::RenderConfig;
 
     fn setup() -> Box<GfxContext> {
         let config = GobsConfig::default();
@@ -22,18 +16,6 @@ mod tests {
         let ctx = VulkanHAL::create_hal("harness", None, true);
 
         let resource_manager = SharedResourceManager::new(ctx.frames_in_flight());
-
-        {
-            let mut resource_manager = resource_manager.lock();
-
-            let pipeline_loader = PipelineLoader::new();
-            resource_manager.register_resource::<Pipeline, GfxContext>(pipeline_loader);
-            let material_loader = MaterialLoader::new();
-            resource_manager.register_resource::<Material, GfxContext>(material_loader);
-            let material_instance_loader = MaterialInstanceLoader::new();
-            resource_manager
-                .register_resource::<MaterialInstance, GfxContext>(material_instance_loader);
-        }
 
         resource_manager_service().init_local(resource_manager);
 

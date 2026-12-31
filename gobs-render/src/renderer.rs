@@ -6,10 +6,9 @@ use gobs_render_hal::GfxContext;
 
 use crate::{
     RenderBatch, RenderConfig,
-    cache::RenderCache,
+    cache::{PipelinesConfig, RenderCache},
     fps::FpsTimer,
     pass::{ComputePass, MaterialPass, PassConfig, PassData, PresentPass},
-    resources::PipelinesConfig,
 };
 
 pub struct Renderer {

@@ -1,7 +1,7 @@
 use gobs_graphics::MaterialDataPropData;
 use gobs_resource::{ResourceError, ResourceHandle, ResourceLifetime, resource_manager};
 
-use crate::resources::{Material, MaterialInstance, MaterialInstanceProperties, Texture};
+use crate::resources::{Material, MaterialInstance, MaterialInstanceDescriptor, Texture};
 
 pub struct RenderMaterialBuilder<'a> {
     name: &'a str,
@@ -55,7 +55,7 @@ impl<'a> RenderMaterialBuilder<'a> {
     }
 
     pub fn build(self) -> Result<ResourceHandle<MaterialInstance>, ResourceError> {
-        let mut material_instance_properties = MaterialInstanceProperties::new(
+        let mut material_instance_properties = MaterialInstanceDescriptor::new(
             self.name,
             self.material.ok_or(ResourceError::InvalidData)?,
         );

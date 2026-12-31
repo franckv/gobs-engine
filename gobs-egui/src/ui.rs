@@ -52,7 +52,7 @@ impl UIRenderer {
 
         if let Some(model) = self.model.take() {
             for (mesh, _) in &model.meshes {
-                resource_manager.stores_mut().remove(*mesh);
+                resource_manager.remove(*mesh);
             }
         }
     }

@@ -5,14 +5,7 @@ use thiserror::Error;
 
 use gobs_core::memory::recycler::AllocationError;
 
-use crate::manager::{ResourceId, ResourceRegistry};
-
-#[expect(unused)]
-pub(crate) enum ResourceState<R: ResourceType> {
-    Unloaded,
-    Loading,
-    Loaded(R::ResourceData),
-}
+use crate::manager::ResourceId;
 
 #[derive(Copy, Clone, Debug, PartialEq)]
 pub enum ResourceLifetime {
@@ -65,39 +58,6 @@ impl<R> ResourceHandle<R> {
     }
 }
 
-pub trait ResourceType: Copy + Debug {
-    type ResourceData: Send;
-    type ResourceProperties: ResourceProperties + Clone;
-}
-
-pub struct Resource<R: ResourceType> {
-    pub handle: ResourceHandle<R>,
-    pub properties: R::ResourceProperties,
-    pub(crate) data: ResourceState<R>,
-    pub lifetime: ResourceLifetime,
-    pub life: usize,
-}
-
-impl<R: ResourceType> Resource<R> {
-    pub(crate) fn new(
-        handle: ResourceHandle<R>,
-        properties: R::ResourceProperties,
-        lifetime: ResourceLifetime,
-    ) -> Self {
-        Self {
-            handle,
-            properties,
-            data: ResourceState::Unloaded,
-            lifetime,
-            life: 0,
-        }
-    }
-
-    pub(crate) fn is_loaded(&self) -> bool {
-        matches!(self.data, ResourceState::Loaded(_))
-    }
-}
-
 #[derive(Error, Debug)]
 pub enum ResourceError {
     #[error("allocation error")]
@@ -116,21 +76,4 @@ pub enum ResourceError {
     ImageLoadingError(#[from] image::ImageError),
     #[error("generic load error")]
     GenericError(String),
-}
-
-pub trait ResourceProperties: Send {
-    fn name(&self) -> &str;
-}
-
-pub trait ResourceLoader<R: ResourceType, B: ?Sized>: Send {
-    fn load(
-        &mut self,
-        backend: &mut B,
-        handle: &ResourceHandle<R>,
-        resource_registry: &mut ResourceRegistry,
-    ) -> Result<R::ResourceData, ResourceError>;
-
-    fn unload(&mut self, backend: &mut B, data: R::ResourceData, properties: R::ResourceProperties);
-
-    fn flush(&mut self);
 }

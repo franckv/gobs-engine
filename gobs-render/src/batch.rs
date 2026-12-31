@@ -14,7 +14,7 @@ use crate::{
     material_system::{MaterialRenderData, MaterialSystem},
     model::Model,
     render_object::RenderObject,
-    resources::{Material, MaterialInstance, Pipeline},
+    resources::MaterialInstance,
 };
 
 struct RenderBatchItem {
@@ -246,7 +246,7 @@ impl RenderBatch {
                         material_instance_handle,
                     );
 
-                    let mesh_state = cache.mesh.get(ctx, resource_manager.stores(), *mesh);
+                    let mesh_state = cache.get_mesh(ctx, resource_manager.stores(), *mesh);
 
                     let material = match material {
                         Ok(material) => material,
@@ -296,14 +296,8 @@ impl RenderBatch {
 
         self.sort();
 
-        tracing::debug!(target: logger::RENDER, "Flush resource loaders");
-        {
-            let mut resource_manager = resource_manager().lock();
-            resource_manager.flush::<Pipeline, GfxContext>();
-            resource_manager.flush::<Material, GfxContext>();
-            resource_manager.flush::<MaterialInstance, GfxContext>();
-            cache.flush(ctx);
-        }
+        tracing::debug!(target: logger::RENDER, "Flush resource caches");
+        cache.flush(ctx);
 
         tracing::debug!(target: logger::RENDER, "<<< Finish render batch");
     }
@@ -325,18 +319,13 @@ mod tests {
         utils::timer::Timer,
     };
     use gobs_graphics::Shapes;
-    use gobs_render_hal::{GfxContext, RenderHalConfig};
+    use gobs_render_hal::RenderHalConfig;
     use gobs_resource::{SharedResourceManager, resource_manager_service};
     use gobs_vulkan::hal::VulkanHAL;
 
     use crate::{
-        RenderBatch, RenderConfig, RenderMeshBuilder, RenderModelBuilder,
-        cache::RenderCache,
+        RenderBatch, RenderConfig, RenderMeshBuilder, RenderModelBuilder, cache::RenderCache,
         data::RenderFlags,
-        resources::{
-            Material, MaterialInstance, MaterialInstanceLoader, MaterialLoader, Pipeline,
-            PipelineLoader,
-        },
     };
 
     fn setup() {
@@ -363,16 +352,6 @@ mod tests {
         let mut ctx = VulkanHAL::create_hal("test", None, false);
 
         let resource_manager = SharedResourceManager::new(ctx.frames_in_flight());
-        {
-            let mut resource_manager = resource_manager.lock();
-            let pipeline_loader = PipelineLoader::new();
-            resource_manager.register_resource::<Pipeline, GfxContext>(pipeline_loader);
-            let material_loader = MaterialLoader::new();
-            resource_manager.register_resource::<Material, GfxContext>(material_loader);
-            let material_instance_loader = MaterialInstanceLoader::new();
-            resource_manager
-                .register_resource::<MaterialInstance, GfxContext>(material_instance_loader);
-        }
 
         resource_manager_service().init_local(resource_manager);
 

@@ -5,7 +5,7 @@ use gobs_resource::{ResourceHandle, ResourceLifetime, resource_manager};
 
 use crate::{
     Mesh,
-    resources::{Material, MaterialInstance, MeshDescriptor},
+    resources::{MaterialInstance, MeshDescriptor},
 };
 
 pub struct RenderMeshBuilder<'a> {
@@ -88,8 +88,7 @@ impl<'a> RenderMeshBuilder<'a> {
 
         resource_manager()
             .lock()
-            .stores_mut()
-            .add(descriptor, self.name, self.lifetime, false)
+            .add(descriptor, self.lifetime, false)
     }
 
     fn get_vertex_attributes(
@@ -99,12 +98,12 @@ impl<'a> RenderMeshBuilder<'a> {
         let resource_manager = resource_manager().lock();
 
         let material_instance = resource_manager
-            .get::<MaterialInstance>(&material_instance)
+            .get(material_instance)
             .expect("Material instance not registered");
         let material = resource_manager
-            .get::<Material>(&material_instance.properties.material)
+            .get(material_instance.material)
             .expect("Material not registered");
 
-        material.properties.pipeline_properties.vertex_attributes
+        material.pipeline.vertex_attributes
     }
 }

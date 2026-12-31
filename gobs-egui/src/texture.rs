@@ -4,7 +4,7 @@ use egui::{ColorImage, TextureId, TexturesDelta, epaint::ImageDelta};
 
 use gobs_core::{ImageExtent2D, ImageFormat, logger};
 use gobs_render::{
-    Material, MaterialInstance, MaterialInstanceProperties, MaterialsConfig, Texture,
+    Material, MaterialInstance, MaterialInstanceDescriptor, MaterialsConfig, Texture,
     TextureDescriptor,
 };
 use gobs_resource::{ResourceError, ResourceHandle, ResourceLifetime, resource_manager};
@@ -64,7 +64,7 @@ impl TextureManager {
         let texture = match &img.image {
             egui::ImageData::Color(color) => {
                 let texture_handle = self.decode_image(color);
-                let material_properties = MaterialInstanceProperties::new("font", self.material)
+                let material_properties = MaterialInstanceDescriptor::new("font", self.material)
                     .textures(&[texture_handle]);
 
                 resource_manager().lock().add::<MaterialInstance>(
@@ -86,13 +86,13 @@ impl TextureManager {
         let mut resource_manager = resource_manager().lock();
 
         if let Some(handle) = self.font_texture.remove(&id)
-            && let Ok(material) = resource_manager.get(&handle)
+            && let Some(material) = resource_manager.get(handle)
         {
-            let textures = material.properties.textures.clone();
+            let textures = material.textures.clone();
+            resource_manager.remove(handle);
             for texture in textures {
-                resource_manager.stores_mut().remove(texture);
+                resource_manager.remove(texture);
             }
-            resource_manager.schedule_removal(&handle);
         }
     }
 
@@ -125,12 +125,9 @@ impl TextureManager {
             ImageExtent2D::new(color.width() as u32, color.height() as u32),
         );
 
-        resource_manager().lock().stores_mut().add(
-            texture_properties,
-            name,
-            ResourceLifetime::Static,
-            false,
-        )
+        resource_manager()
+            .lock()
+            .add(texture_properties, ResourceLifetime::Static, false)
     }
 
     #[tracing::instrument(target = "profile", skip_all, level = "trace")]
@@ -153,12 +150,11 @@ impl TextureManager {
                 let mut resource_manager = resource_manager().lock();
 
                 let texture = resource_manager
-                    .get(&material)
+                    .get(material)
                     .expect("UI material not registered")
-                    .properties
                     .textures[0];
 
-                resource_manager.stores_mut().modify(texture, |desc| {
+                resource_manager.modify(texture, |desc| {
                     tracing::trace!(target: logger::UI,
                         "Patching texture original size: {:?}",
                         desc.format.extent

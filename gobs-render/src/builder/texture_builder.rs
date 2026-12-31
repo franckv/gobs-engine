@@ -76,9 +76,8 @@ impl<'a> RenderTextureBuilder<'a> {
     }
 
     pub fn build(self) -> Result<ResourceHandle<Texture>, ResourceError> {
-        Ok(resource_manager().lock().stores_mut().add(
+        Ok(resource_manager().lock().add(
             self.properties.ok_or(ResourceError::InvalidData)?,
-            self.name,
             ResourceLifetime::Static,
             false,
         ))

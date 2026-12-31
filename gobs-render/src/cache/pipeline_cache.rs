@@ -14,14 +14,12 @@ use gobs_resource::{ResourceError, load};
 use crate::data::SceneDataLayout;
 
 pub(crate) struct PipelineCache {
-    loader: PipelineLoader,
     pipelines: HashMap<String, Handle>,
 }
 
 impl PipelineCache {
     pub(crate) fn new() -> Self {
         Self {
-            loader: PipelineLoader::new(),
             pipelines: Default::default(),
         }
     }
@@ -46,7 +44,7 @@ impl PipelineCache {
         descriptor: &ComputePipelineDescriptor,
         pipeline_name: &str,
     ) -> Result<Handle, ResourceError> {
-        let handle = self.loader.load_compute(ctx, descriptor)?;
+        let handle = PipelineLoader::load_compute(ctx, descriptor)?;
 
         self.add(handle, pipeline_name);
 
@@ -59,7 +57,7 @@ impl PipelineCache {
         descriptor: &GraphicsPipelineDescriptor,
         pipeline_name: &str,
     ) -> Result<Handle, ResourceError> {
-        let handle = self.loader.load_graphics(ctx, descriptor)?;
+        let handle = PipelineLoader::load_graphics(ctx, descriptor)?;
 
         self.add(handle, pipeline_name);
 
@@ -67,15 +65,10 @@ impl PipelineCache {
     }
 }
 
-struct PipelineLoader {}
+pub(crate) struct PipelineLoader {}
 
 impl PipelineLoader {
-    fn new() -> Self {
-        Self {}
-    }
-
-    fn load_compute(
-        &self,
+    pub(crate) fn load_compute(
         ctx: &mut GfxContext,
         properties: &ComputePipelineDescriptor,
     ) -> Result<Handle, ResourceError> {
@@ -95,15 +88,14 @@ impl PipelineLoader {
         Ok(pipeline)
     }
 
-    fn load_graphics(
-        &self,
+    pub(crate) fn load_graphics(
         ctx: &mut GfxContext,
         properties: &GraphicsPipelineDescriptor,
     ) -> Result<Handle, ResourceError> {
         tracing::debug!(target: logger::RESOURCES, "Loading pipeline: {:?}", properties);
 
         #[cfg(debug_assertions)]
-        self.validate_pipeline_properties(ctx, properties);
+        Self::validate_pipeline_properties(ctx, properties);
 
         let mut pipeline = ctx
             .create_graphics_pipeline(&properties.name)
@@ -152,11 +144,7 @@ impl PipelineLoader {
     }
 
     #[cfg(debug_assertions)]
-    fn validate_pipeline_properties(
-        &self,
-        ctx: &mut GfxContext,
-        properties: &GraphicsPipelineDescriptor,
-    ) {
+    fn validate_pipeline_properties(ctx: &mut GfxContext, properties: &GraphicsPipelineDescriptor) {
         if let Some(count) = properties
             .binding_groups
             .iter()
@@ -173,18 +161,18 @@ impl PipelineLoader {
     }
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub(crate) struct GraphicsPipelineDescriptor {
     name: String,
     vertex_entry: Option<String>,
     vertex_shader: Option<String>,
     fragment_entry: Option<String>,
     fragment_shader: Option<String>,
-    binding_groups: Vec<Arc<BindingGroupLayout>>,
+    pub(crate) binding_groups: Vec<Arc<BindingGroupLayout>>,
     object_data_layout: ObjectDataLayout,
     push_data_layout: ObjectDataLayout,
-    scene_data_layout: SceneDataLayout,
-    vertex_attributes: VertexAttribute,
+    pub(crate) scene_data_layout: SceneDataLayout,
+    pub(crate) vertex_attributes: VertexAttribute,
     color_format: Option<ImageFormat>,
     depth_format: Option<ImageFormat>,
     depth_test_enable: bool,
@@ -289,7 +277,6 @@ impl GraphicsPipelineDescriptor {
         self
     }
 
-    #[expect(dead_code)]
     pub(crate) fn blend_mode(mut self, blend_mode: BlendMode) -> Self {
         self.blend_mode = blend_mode;
 
@@ -328,7 +315,6 @@ impl GraphicsPipelineDescriptor {
         self
     }
 
-    #[expect(dead_code)]
     pub(crate) fn scene_data_layout(mut self, layout: SceneDataLayout) -> Self {
         self.scene_data_layout = layout;
 
