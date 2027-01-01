@@ -10,8 +10,8 @@ use gobs_resource::{ResourceError, ResourceHandle, ResourceManager};
 
 use crate::{
     cache::RenderCache,
-    data::{MaterialDataLayout, RenderFlags, SceneDataLayout, TextureDataLayout},
-    resources::{MaterialInstance, MaterialProperties, Texture, TextureBackendData},
+    data::{MaterialDataLayout, RenderFlags, SceneDataLayout},
+    resources::{MaterialInstance, MaterialProperties, TextureBackendData},
 };
 
 #[derive(Clone, Debug)]
@@ -21,24 +21,29 @@ pub(crate) enum MaterialDataBinding {
     Bindless(usize),
 }
 
-#[derive(Debug, Clone)]
+#[derive(Clone, Debug)]
+pub(crate) enum TextureBinding {
+    None,
+    Binded(BindResource),
+    Bindless(Vec<usize>),
+}
+
+#[derive(Clone, Debug)]
 pub(crate) struct MaterialBinding {
     material_data_binding: MaterialDataBinding,
-    texture_data_layout: TextureDataLayout,
-    texture_binding_group_layout: Option<Arc<BindingGroupLayout>>,
-    scene_layout: SceneDataLayout,
+    material_textures: TextureBinding,
 }
 
 #[derive(Clone, Debug, Default)]
-pub struct MaterialRenderData {
-    pub material_render_flags: RenderFlags,
-    pub pipeline: Option<Handle>,
-    pub material_data: Option<BindResource>,
-    pub material_textures: Option<BindResource>,
-    pub material_offset: Option<u32>,
-    pub scene_layout: Option<SceneDataLayout>,
-    pub texture_indexing: bool,
-    pub material_indexing: bool,
+pub(crate) struct MaterialRenderData {
+    pub(crate) material_render_flags: RenderFlags,
+    pub(crate) pipeline: Option<Handle>,
+    pub(crate) material_data: Option<BindResource>,
+    pub(crate) material_textures: Option<BindResource>,
+    pub(crate) material_offset: Option<u32>,
+    pub(crate) scene_layout: Option<SceneDataLayout>,
+    pub(crate) texture_indexing: bool,
+    pub(crate) material_indexing: bool,
 }
 
 impl Ord for MaterialRenderData {
@@ -80,59 +85,31 @@ impl MaterialSystem {
     pub(crate) fn get_material_data(
         hal: &mut GfxContext,
         cache: &mut RenderCache,
-        resource_manager: &mut ResourceManager,
+        resource_manager: &ResourceManager,
         material_instance_handle: ResourceHandle<MaterialInstance>,
     ) -> Result<MaterialRenderData, ResourceError> {
-        let mut material_render_flags = RenderFlags::default();
-
-        let pipeline = Self::get_pipeline(
-            hal,
-            cache,
-            resource_manager,
-            material_instance_handle,
-            &mut material_render_flags,
-        )?;
+        let material_instance = resource_manager
+            .get(material_instance_handle)
+            .ok_or(ResourceError::ResourceNotFound)?;
 
         let (material_instance_data, _) = cache
             .get_material_instance(hal, resource_manager.stores(), material_instance_handle)
             .loaded()?;
 
-        let descriptor = resource_manager
-            .get(material_instance_handle)
-            .ok_or(ResourceError::ResourceNotFound)?;
+        let (material, material_properties) = cache
+            .get_material(hal, resource_manager.stores(), material_instance.material)
+            .loaded()?;
 
-        let material_binding = material_instance_data.material_binding.clone();
-        let material_constant_data = material_instance_data.material_data.clone();
-
-        let textures_data =
-            Self::resolve_textures(hal, cache, resource_manager, &descriptor.textures)?;
-
-        let texture_indexing = material_binding.texture_data_layout.texture_indexing;
-
-        if texture_indexing && let Some(material_constant_data) = material_constant_data {
-            for (&prop, texture) in material_binding
-                .texture_data_layout
-                .layout()
-                .iter()
-                .zip(&textures_data)
-            {
-                let index = material_constant_data.texture_index(prop);
-
-                hal.update_texture_index(index as usize, texture.image);
-                tracing::debug!(target: logger::RENDER, "Update texture {:?} with index {}", texture.image, index);
-            }
-        }
-
-        let material_textures = if textures_data.is_empty() || texture_indexing {
-            None
+        let material_render_flags = if material_properties.blending_enabled {
+            RenderFlags::TRANSPARENT
         } else {
-            Some(Self::get_material_textures_binding(
-                &textures_data,
-                material_binding
-                    .texture_binding_group_layout
-                    .expect("Material with textures but no layout"),
-            ))
+            RenderFlags::OPAQUE
         };
+
+        let material_binding = material_instance_data.material_binding;
+
+        let texture_indexing = material_properties.texture_data_layout.texture_indexing;
+        let material_indexing = material_properties.material_data_layout.material_indexing;
 
         let (material_data, material_offset) = match material_binding.material_data_binding {
             MaterialDataBinding::None => (None, None),
@@ -146,63 +123,22 @@ impl MaterialSystem {
             }
         };
 
+        let material_textures = match material_binding.material_textures {
+            TextureBinding::None => None,
+            TextureBinding::Binded(bind_resource) => Some(bind_resource),
+            TextureBinding::Bindless(_) => None,
+        };
+
         Ok(MaterialRenderData {
             material_render_flags,
-            pipeline: Some(pipeline),
+            pipeline: Some(material.pipeline),
             material_data,
             material_textures,
             material_offset,
-            scene_layout: Some(material_binding.scene_layout),
+            scene_layout: Some(material_properties.scene_data_layout),
             texture_indexing,
-            material_indexing: material_offset.is_some(),
+            material_indexing,
         })
-    }
-
-    fn resolve_textures(
-        hal: &mut GfxContext,
-        cache: &mut RenderCache,
-        resource_manager: &ResourceManager,
-        textures: &[ResourceHandle<Texture>],
-    ) -> Result<Vec<TextureBackendData>, ResourceError> {
-        let states = textures
-            .iter()
-            .map(|&handle| cache.get_texture(hal, resource_manager.stores(), handle))
-            .collect::<Vec<_>>();
-
-        states
-            .into_iter()
-            .map(|state| state.loaded().map(|(data, _)| data))
-            .collect()
-    }
-
-    fn get_pipeline(
-        hal: &mut GfxContext,
-        cache: &mut RenderCache,
-        resource_manager: &mut ResourceManager,
-        material_instance_handle: ResourceHandle<MaterialInstance>,
-        render_flags: &mut RenderFlags,
-    ) -> Result<Handle, ResourceError> {
-        let material_instance = resource_manager
-            .get(material_instance_handle)
-            .ok_or(ResourceError::InvalidData)?;
-
-        let material_handle = material_instance.material;
-        let material = resource_manager
-            .get(material_handle)
-            .ok_or(ResourceError::InvalidData)?;
-
-        let (material_data, material_properties) = cache
-            .get_material(hal, resource_manager.stores(), material_handle)
-            .loaded()?;
-
-        if material_properties.blending_enabled {
-            *render_flags |= RenderFlags::TRANSPARENT;
-        } else {
-            *render_flags |= RenderFlags::OPAQUE;
-        }
-
-        tracing::trace!(target: logger::RENDER, "Using pipeline {:?}", material.pipeline);
-        Ok(material_data.pipeline)
     }
 
     fn get_material_textures_binding(
@@ -240,33 +176,55 @@ impl MaterialSystem {
         resource
     }
 
-    pub(crate) fn get_material_binding(
+    pub(crate) fn create_binding(
         hal: &mut dyn RenderHAL,
         name: &str,
-        material_data: &mut Option<MaterialConstantData>,
+        mut material_data: Option<MaterialConstantData>,
+        textures: &[TextureBackendData],
         material_properties: &MaterialProperties,
     ) -> MaterialBinding {
         let texture_layout = &material_properties.texture_data_layout;
         let material_layout = &material_properties.material_data_layout;
 
-        if texture_layout.texture_indexing {
-            for &texture_prop in texture_layout.layout() {
-                let index = hal.allocate_texture_index() as u32;
+        assert_eq!(
+            textures.len(),
+            texture_layout.layout().len(),
+            "Material instance {name} textures count does not match material layout"
+        );
 
+        let material_textures = if textures.is_empty() {
+            TextureBinding::None
+        } else if texture_layout.texture_indexing {
+            // bindless textures, update texture index with image data
+            let mut indices = Vec::new();
+            for (&texture_prop, texture) in texture_layout.layout().iter().zip(textures) {
+                let index = hal.allocate_texture_index();
                 tracing::debug!(target: logger::RESOURCES, "Alloc texture index {} for {:?}", index, texture_prop);
 
-                let prop = MaterialDataPropData::texture_index(texture_prop, index);
+                indices.push(index);
+                hal.update_texture_index(index, texture.image);
 
+                let prop = MaterialDataPropData::texture_index(texture_prop, index as u32);
                 material_data.get_or_insert_default().add_prop(prop);
             }
-        }
+            TextureBinding::Bindless(indices)
+        } else {
+            let texture_data_layout =
+                Self::binding_group(material_properties, BindingGroupType::MaterialTextures)
+                    .expect("Material with textures but no layout");
 
-        debug_assert!(
+            let binding = Self::get_material_textures_binding(textures, texture_data_layout);
+
+            TextureBinding::Binded(binding)
+        };
+
+        assert!(
             material_data.is_some() || material_layout.is_empty(),
             "Material instance {} does not contain material data",
             name
         );
 
+        // update material data buffer
         let material_data_binding = if material_layout.material_indexing {
             material_data
                 .as_ref()
@@ -288,16 +246,9 @@ impl MaterialSystem {
                 })
         };
 
-        let texture_binding_group_layout =
-            Self::binding_group(material_properties, BindingGroupType::MaterialTextures);
-
-        let scene_layout = material_properties.scene_data_layout.clone();
-
         MaterialBinding {
             material_data_binding,
-            texture_data_layout: material_properties.texture_data_layout.clone(),
-            texture_binding_group_layout,
-            scene_layout,
+            material_textures,
         }
     }
 
@@ -362,11 +313,7 @@ impl MaterialSystem {
         buffer
     }
 
-    pub(crate) fn destroy_material_binding(
-        hal: &mut dyn RenderHAL,
-        material_binding: MaterialBinding,
-        material_data: Option<MaterialConstantData>,
-    ) {
+    pub(crate) fn destroy_binding(hal: &mut dyn RenderHAL, material_binding: MaterialBinding) {
         match &material_binding.material_data_binding {
             MaterialDataBinding::Binded(resource) => {
                 let handle = resource.slot(0);
@@ -380,13 +327,9 @@ impl MaterialSystem {
             MaterialDataBinding::None => (),
         }
 
-        if material_binding.texture_data_layout.texture_indexing
-            && let Some(data) = material_data
-        {
-            for &prop in material_binding.texture_data_layout.layout() {
-                let index = data.texture_index(prop);
-
-                hal.release_texture_index(index as usize);
+        if let TextureBinding::Bindless(indices) = material_binding.material_textures {
+            for index in indices {
+                hal.release_texture_index(index);
             }
         }
     }

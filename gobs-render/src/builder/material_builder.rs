@@ -55,10 +55,19 @@ impl<'a> RenderMaterialBuilder<'a> {
     }
 
     pub fn build(self) -> Result<ResourceHandle<MaterialInstance>, ResourceError> {
-        let mut material_instance_properties = MaterialInstanceDescriptor::new(
-            self.name,
-            self.material.ok_or(ResourceError::InvalidData)?,
-        );
+        let material = self.material.ok_or(ResourceError::InvalidData)?;
+
+        let mut resource_manager = resource_manager().lock();
+
+        let material_descriptor = resource_manager
+            .get(material)
+            .ok_or(ResourceError::ResourceNotFound)?;
+
+        if self.textures.len() != material_descriptor.texture_data_layout.layout().len() {
+            return Err(ResourceError::InvalidData);
+        }
+
+        let mut material_instance_properties = MaterialInstanceDescriptor::new(self.name, material);
 
         if !self.textures.is_empty() {
             material_instance_properties = material_instance_properties.textures(&self.textures);
@@ -70,8 +79,6 @@ impl<'a> RenderMaterialBuilder<'a> {
             }
         }
 
-        Ok(resource_manager()
-            .lock()
-            .add(material_instance_properties, self.lifetime, false))
+        Ok(resource_manager.add(material_instance_properties, self.lifetime, false))
     }
 }

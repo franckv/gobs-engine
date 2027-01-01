@@ -53,19 +53,15 @@ impl Bounded for MeshGeometry {
 }
 
 pub struct MeshBuilder {
-    pub name: String,
+    pub(crate) name: String,
     pub vertices: Vec<VertexData>,
-    pub indices: Vec<u32>,
-    pub generate_tangents: bool,
+    pub(crate) indices: Vec<u32>,
+    pub(crate) generate_tangents: bool,
 }
 
 impl MeshBuilder {
     fn new(name: &str, v_capacity: usize, i_capacity: usize) -> Self {
-        let vertices = if v_capacity > 0 {
-            Vec::with_capacity(v_capacity)
-        } else {
-            Vec::new()
-        };
+        let vertices = Vec::with_capacity(v_capacity);
 
         let indices = if i_capacity > 0 {
             Vec::with_capacity(i_capacity)

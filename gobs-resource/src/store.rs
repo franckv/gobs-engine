@@ -2,6 +2,8 @@ use std::{
     any::{Any, TypeId, type_name},
     collections::HashMap,
     fmt::Debug,
+    hash::{DefaultHasher, Hash as _, Hasher},
+    sync::atomic::{AtomicU64, Ordering},
 };
 
 use slotmap::SlotMap;
@@ -10,8 +12,25 @@ use gobs_core::logger;
 
 use crate::{ResourceHandle, ResourceLifetime, manager::ResourceId};
 
+static NEXT_VERSION: AtomicU64 = AtomicU64::new(0);
+
+fn next_version() -> u64 {
+    NEXT_VERSION.fetch_add(1, Ordering::Relaxed)
+}
+
+fn combine_versions(version: u64, deps: Option<u64>) -> u64 {
+    let mut hasher = DefaultHasher::new();
+    (version, deps).hash(&mut hasher);
+
+    hasher.finish()
+}
+
 pub trait ResourceDescriptor: Clone + Sync + Send {
     fn name(&self) -> &str;
+
+    fn dependencies_version(&self, _stores: &ResourceStores) -> Option<u64> {
+        Some(0)
+    }
 }
 
 pub trait ResourceType: Copy + Debug + 'static {
@@ -60,7 +79,7 @@ impl<R: ResourceType> ResourceStore<R> {
         let key = self.entries.insert(Entry::<R> {
             name: name.clone(),
             descriptor,
-            version: 0,
+            version: next_version(),
             lifetime,
             life: 0,
         });
@@ -105,7 +124,7 @@ impl<R: ResourceType> ResourceStore<R> {
     fn modify(&mut self, handle: ResourceHandle<R>, f: impl FnOnce(&mut R::ResourceDescriptor)) {
         if let Some(entry) = self.entries.get_mut(handle.id) {
             f(&mut entry.descriptor);
-            entry.version += 1;
+            entry.version = next_version();
         }
     }
 
@@ -214,7 +233,11 @@ impl ResourceStores {
         &self,
         handle: ResourceHandle<R>,
     ) -> Option<(&R::ResourceDescriptor, u64)> {
-        self.store().and_then(|store| store.get(handle))
+        let (descriptor, version) = self.store()?.get(handle)?;
+
+        let version = combine_versions(version, descriptor.dependencies_version(self));
+
+        Some((descriptor, version))
     }
 
     pub fn get_by_name<R: ResourceType>(&self, name: &str) -> Option<ResourceHandle<R>> {
@@ -260,6 +283,9 @@ mod tests {
     #[derive(Clone, Copy, Debug)]
     struct ResourceB;
 
+    #[derive(Clone, Copy, Debug)]
+    struct ResourceC;
+
     #[derive(Clone, Debug, PartialEq)]
     struct DescriptorA(&'static str, u32);
 
@@ -278,12 +304,29 @@ mod tests {
         }
     }
 
+    #[derive(Clone, Debug, PartialEq)]
+    struct DescriptorC(&'static str, Option<ResourceHandle<ResourceC>>);
+
+    impl ResourceDescriptor for DescriptorC {
+        fn name(&self) -> &str {
+            self.0
+        }
+
+        fn dependencies_version(&self, stores: &ResourceStores) -> Option<u64> {
+            self.1.and_then(|dep| stores.get(dep)).map(|(_, v)| v)
+        }
+    }
+
     impl ResourceType for ResourceA {
         type ResourceDescriptor = DescriptorA;
     }
 
     impl ResourceType for ResourceB {
         type ResourceDescriptor = DescriptorB;
+    }
+
+    impl ResourceType for ResourceC {
+        type ResourceDescriptor = DescriptorC;
     }
 
     const FRAMES_IN_FLIGHT: usize = 2;
@@ -301,7 +344,10 @@ mod tests {
 
         let handle = stores.add::<ResourceA>(DescriptorA("a", 1), ResourceLifetime::Static, false);
 
-        assert_eq!(stores.get(handle), Some((&DescriptorA("a", 1), 0)));
+        assert_eq!(
+            stores.get(handle).map(|(d, _)| d),
+            Some(&DescriptorA("a", 1))
+        );
     }
 
     #[test]
@@ -327,8 +373,14 @@ mod tests {
             stores.add::<ResourceA>(DescriptorA("same", 2), ResourceLifetime::Static, false);
 
         assert_ne!(first, second);
-        assert_eq!(stores.get(first), Some((&DescriptorA("same", 1), 0)));
-        assert_eq!(stores.get(second), Some((&DescriptorA("same", 2), 0)));
+        assert_eq!(
+            stores.get(first).map(|(d, _)| d),
+            Some(&DescriptorA("same", 1))
+        );
+        assert_eq!(
+            stores.get(second).map(|(d, _)| d),
+            Some(&DescriptorA("same", 2))
+        );
     }
 
     #[test]
@@ -367,10 +419,17 @@ mod tests {
         let mut stores = ResourceStores::new(FRAMES_IN_FLIGHT);
 
         let handle = stores.add::<ResourceA>(DescriptorA("a", 1), ResourceLifetime::Static, false);
+        let old_version = stores.get(handle).map(|(_, v)| v);
 
         stores.modify(handle, |desc| desc.1 = 42);
+        let new_version = stores.get(handle).map(|(_, v)| v);
 
-        assert_eq!(stores.get(handle), Some((&DescriptorA("a", 42), 1)));
+        assert_eq!(
+            stores.get(handle).map(|(d, _)| d),
+            Some(&DescriptorA("a", 42))
+        );
+
+        assert_ne!(old_version, new_version);
     }
 
     #[test]
@@ -398,7 +457,10 @@ mod tests {
         for _ in 0..10 {
             stores.update();
         }
-        assert_eq!(stores.get(fixed), Some((&DescriptorA("static", 2), 0)));
+        assert_eq!(
+            stores.get(fixed).map(|(d, _)| d),
+            Some(&DescriptorA("static", 2))
+        );
     }
 
     #[test]
@@ -426,6 +488,29 @@ mod tests {
         assert_eq!(stores.get(b), None);
         assert_eq!(stores.get_by_name::<ResourceB>("a"), None);
         assert!(stores.store::<ResourceB>().is_none());
+    }
+
+    #[test]
+    fn test_deps() {
+        let mut stores = ResourceStores::new(FRAMES_IN_FLIGHT);
+
+        let a = stores.add::<ResourceC>(DescriptorC("a", None), ResourceLifetime::Static, false);
+        let b = stores.add::<ResourceC>(DescriptorC("b", Some(a)), ResourceLifetime::Static, false);
+        let c = stores.add::<ResourceC>(DescriptorC("c", Some(b)), ResourceLifetime::Static, false);
+
+        let version = |stores: &ResourceStores| stores.get(c).map(|(_, v)| v);
+
+        let v0 = version(&stores);
+        assert_eq!(v0, version(&stores));
+
+        stores.modify(a, |_| {});
+        let v1 = version(&stores);
+        assert_ne!(v0, v1);
+
+        stores.remove(b);
+        let v2 = version(&stores);
+        assert_ne!(v2, v1);
+        assert_eq!(v2, version(&stores))
     }
 
     #[test]

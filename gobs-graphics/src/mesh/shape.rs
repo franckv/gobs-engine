@@ -6,7 +6,7 @@ use gobs_core::Color;
 
 use crate::{
     VertexData,
-    mesh::{MeshBuilder, MeshGeometry},
+    mesh::{MeshGeometry, mesh_geometry::MeshBuilder},
 };
 
 pub struct Shapes;

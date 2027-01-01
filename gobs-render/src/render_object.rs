@@ -6,20 +6,20 @@ use gobs_render_hal::Handle;
 
 use crate::{data::RenderFlags, material_system::MaterialRenderData};
 
-pub struct RenderObject {
-    pub model: Arc<String>,
-    pub transform: Transform,
-    pub vertex_buffer: Handle,
-    pub index_buffer: Handle,
-    pub index_len: usize,
-    pub vertex_attribute: VertexAttribute,
-    pub material: MaterialRenderData,
-    pub render_flags: RenderFlags,
-    pub layer: u32,
+pub(crate) struct RenderObject {
+    pub(crate) model: Arc<String>,
+    pub(crate) transform: Transform,
+    pub(crate) vertex_buffer: Handle,
+    pub(crate) index_buffer: Handle,
+    pub(crate) index_len: usize,
+    pub(crate) vertex_attribute: VertexAttribute,
+    pub(crate) material: MaterialRenderData,
+    pub(crate) render_flags: RenderFlags,
+    pub(crate) layer: u32,
 }
 
 impl RenderObject {
-    pub fn is_transparent(&self) -> bool {
+    pub(crate) fn is_transparent(&self) -> bool {
         self.render_flags.contains(RenderFlags::TRANSPARENT)
     }
 }

@@ -18,7 +18,7 @@ use gobs_resource::{
 use crate::resources::{
     Material, MaterialBackendData, MaterialInstance, MaterialInstanceBackendData,
     MaterialInstanceDependencies, MaterialInstanceProperties, MaterialProperties, Mesh,
-    MeshBackendData, MeshProperties, Texture, TextureBackendData, TextureProperties,
+    MeshBackendData, MeshProperties, Texture,
 };
 use material_cache::MaterialLoader;
 pub use material_config::MaterialsConfig;
@@ -60,15 +60,6 @@ impl RenderCache {
         handle: ResourceHandle<Mesh>,
     ) -> ResourceState<MeshBackendData, MeshProperties> {
         self.mesh.get(gfx, stores, handle)
-    }
-
-    pub(crate) fn get_texture(
-        &mut self,
-        gfx: &mut GfxContext,
-        stores: &ResourceStores,
-        handle: ResourceHandle<Texture>,
-    ) -> ResourceState<TextureBackendData, TextureProperties> {
-        self.texture.get(gfx, stores, handle)
     }
 
     pub(crate) fn get_material(

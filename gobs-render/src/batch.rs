@@ -25,7 +25,7 @@ struct RenderBatchItem {
 
 pub struct RenderBatch {
     items: Vec<RenderBatchItem>,
-    pub render_list: Vec<RenderObject>,
+    pub(crate) render_list: Vec<RenderObject>,
     pub(crate) camera: Camera,
     pub(crate) camera_transform: Transform,
     pub(crate) lights: Vec<(Light, Transform)>,

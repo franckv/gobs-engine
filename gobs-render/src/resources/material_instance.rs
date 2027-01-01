@@ -1,7 +1,9 @@
+use std::hash::{DefaultHasher, Hash as _, Hasher};
+
 use gobs_graphics::{MaterialConstantData, MaterialDataPropData};
 use gobs_resource::{
     ResourceHandle,
-    store::{ResourceDescriptor, ResourceType},
+    store::{ResourceDescriptor, ResourceStores, ResourceType},
 };
 
 use crate::{
@@ -27,6 +29,17 @@ pub struct MaterialInstanceDescriptor {
 impl ResourceDescriptor for MaterialInstanceDescriptor {
     fn name(&self) -> &str {
         &self.name
+    }
+
+    fn dependencies_version(&self, stores: &ResourceStores) -> Option<u64> {
+        let mut hasher = DefaultHasher::new();
+
+        stores.get(self.material)?.1.hash(&mut hasher);
+        for &texture in &self.textures {
+            stores.get(texture)?.1.hash(&mut hasher);
+        }
+
+        Some(hasher.finish())
     }
 }
 
@@ -58,13 +71,12 @@ impl MaterialInstanceDescriptor {
 }
 
 pub(crate) struct MaterialInstanceSourceData {
-    pub name: String,
-    pub material_data: Option<MaterialConstantData>,
+    pub(crate) name: String,
+    pub(crate) material_data: Option<MaterialConstantData>,
 }
 
 pub(crate) struct MaterialInstanceDependencies {
     pub(crate) material: MaterialProperties,
-    #[expect(dead_code)]
     pub(crate) textures: Vec<TextureBackendData>,
 }
 
@@ -74,5 +86,4 @@ pub(crate) struct MaterialInstanceProperties {}
 #[derive(Clone, Debug)]
 pub(crate) struct MaterialInstanceBackendData {
     pub(crate) material_binding: MaterialBinding,
-    pub(crate) material_data: Option<MaterialConstantData>,
 }

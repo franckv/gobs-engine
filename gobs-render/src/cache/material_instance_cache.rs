@@ -37,36 +37,26 @@ impl ResourceLoader for MaterialInstanceLoader {
         source: MaterialInstanceSourceData,
         dependencies: MaterialInstanceDependencies,
     ) -> Result<(MaterialInstanceBackendData, MaterialInstanceProperties), ResourceError> {
-        let material_properties = dependencies.material;
-
         tracing::debug!(
             target: logger::RESOURCES, "Load material instance with layout {:?}",
-            material_properties.material_data_layout);
+            dependencies.material.material_data_layout);
 
-        let mut material_data = source.material_data;
-
-        let material_binding = MaterialSystem::get_material_binding(
+        let material_binding = MaterialSystem::create_binding(
             backend,
             &source.name,
-            &mut material_data,
-            &material_properties,
+            source.material_data,
+            &dependencies.textures,
+            &dependencies.material,
         );
 
         Ok((
-            MaterialInstanceBackendData {
-                material_binding,
-                material_data,
-            },
+            MaterialInstanceBackendData { material_binding },
             MaterialInstanceProperties {},
         ))
     }
 
     fn unload(&mut self, backend: &mut GfxContext, data: MaterialInstanceBackendData) {
-        MaterialSystem::destroy_material_binding(
-            backend,
-            data.material_binding,
-            data.material_data,
-        );
+        MaterialSystem::destroy_binding(backend, data.material_binding);
     }
 
     fn flush(&mut self, _backend: &mut GfxContext) {}
